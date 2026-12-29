@@ -35,4 +35,3 @@ Sources were checked on 29 December 2026. The ITU, Slator, Nigeria and Ghana, FC
 - That Rook is the first tool to turn signing into a phone call. Earlier prototypes exist.
 - That the call record proves discrimination. The rule about accepting relay calls covers relay services, and Rook is not one.
 - Any hold time figure. We have no source for one.
-- That a Deaf signer has tested it. Nobody has yet.

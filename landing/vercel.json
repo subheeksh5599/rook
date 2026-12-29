@@ -1,0 +1,24 @@
+{
+  "redirects": [
+    {
+      "source": "/try",
+      "destination": "https://rook.187.127.137.136.sslip.io/try/",
+      "permanent": false
+    },
+    {
+      "source": "/try/",
+      "destination": "https://rook.187.127.137.136.sslip.io/try/",
+      "permanent": false
+    },
+    {
+      "source": "/app",
+      "destination": "https://rook.187.127.137.136.sslip.io/app/",
+      "permanent": false
+    },
+    {
+      "source": "/app/",
+      "destination": "https://rook.187.127.137.136.sslip.io/app/",
+      "permanent": false
+    }
+  ]
+}

@@ -19,7 +19,7 @@
     const btn = $('.btn', box);
     if (!apk) return;
     const a = document.createElement('a');
-    a.className = 'btn live';
+    a.className = 'btn live alt';
     a.href = apk;
     a.setAttribute('download', '');
     a.setAttribute('aria-describedby', btn.getAttribute('aria-describedby'));

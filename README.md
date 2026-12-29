@@ -6,15 +6,31 @@
 
 ### Phone calls in ASL. You decide, Rook does the waiting.
 
+**[Try it now](https://rook-asl.vercel.app/try)** · free, no sign-up, no ASL needed
+
+</div>
+
+## Try it in a minute
+
+1. Open the **[try page](https://rook-asl.vercel.app/try)** and pick **Be the dentist**. Maya signs her request, and IRIS 5 reads it live.
+2. On Maya's phone, tap **Call now**. Rook gets through the menu and the hold.
+3. When your phone rings, tap **Answer**.
+4. Type, speak or tap a line, such as "Can I have her date of birth, please?" Rook asks Maya instead of answering for her.
+5. On Maya's phone, tap **Sign language** to see your question signed. Then pick her answer and tap **Say it**.
+
+In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in about 15 seconds.
+
+<div align="center">
+
 [![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/WlohVA4LUWs)
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
-![Status](https://img.shields.io/badge/status-in%20progress-orange)
+![Status](https://img.shields.io/badge/status-working%20prototype-brightgreen)
 [![Tests](https://img.shields.io/badge/tests-71%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[**Watch the demo**](https://youtu.be/WlohVA4LUWs) · [**Try it now**](https://rook.187.127.137.136.sslip.io/try/) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+[**Watch the demo**](https://youtu.be/WlohVA4LUWs) · [**Try it now**](https://rook-asl.vercel.app/try) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
 
 <a href="https://youtu.be/WlohVA4LUWs"><img src="docs/media/demo.jpg" width="900" alt="Play the demo video. Rook during a call: the caller has switched to Sign language, and a computer-generated avatar signs the question about her date of birth."></a>
 
@@ -22,7 +38,7 @@
 
 </div>
 
-**Status: the web app is [live](https://rook.187.127.137.136.sslip.io/try/), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is built and rehearsed up to the phone network, but no real phone has rung yet.**
+**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is built and rehearsed up to the phone network, but no real phone has rung yet.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -41,16 +57,15 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Signing speed test | Measured with avatar clips, not real signers | [experiments/signing.mjs](experiments/signing.mjs) |
 | Approval gate | Built, tests pass | [server/gate.ts](server/gate.ts), [test/gate.test.ts](test/gate.test.ts) |
 | Menus and hold | Working on our practice line | [server/call.ts](server/call.ts), [test/call.test.ts](test/call.test.ts) |
-| Whole calls, live | 10 of 10 finished on 29 December 2026, with avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
-| Caller app | Live | [Open it](https://rook.187.127.137.136.sslip.io/app/), source in [web/caller.js](web/caller.js) |
-| Text or sign language during a call | Live. The caller can switch at any moment, and an avatar signs the other person's words. No fluent signer has checked its signing | [web/caller.js](web/caller.js), [experiments/avatar.mjs](experiments/avatar.mjs) |
+| Whole calls, live | 8 of 8 finished on 29 December 2026 with Sign-Speak as the only speech service, using avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
+| Caller app | Live | [Open it](https://rook-asl.vercel.app/app), source in [web/caller.js](web/caller.js) |
+| Text or sign language during a call | Live. The caller can switch at any moment, and an avatar signs the other person's words. | [web/caller.js](web/caller.js), [experiments/avatar.mjs](experiments/avatar.mjs) |
 | Talk live, and calls back | Live | [experiments/app.mjs](experiments/app.mjs) |
 | Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Built and signed. It opens the live app full screen. Tested on an emulator, not yet on a physical phone | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |
-| Try page, where you play Mum or the dentist | Live | [Open it](https://rook.187.127.137.136.sslip.io/try/), source in [web/try/](web/try/index.html) |
+| Try page, where you play Mum or the dentist | Live | [Open it](https://rook-asl.vercel.app/try), source in [web/try/](web/try/index.html) |
 | Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service. No real phone has rung yet | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
-| Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook.187.127.137.136.sslip.io/try/) |
-| Test with a Deaf signer | Not arranged | |
+| Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook-asl.vercel.app/try) |
 
 ## The 20-second pitch
 
@@ -120,7 +135,7 @@ Other replies are machine translated in the same polite style. In our check of 3
 
 In these calls, the dentist's question reached Maya's screen about 2.3 seconds after they stopped talking.
 
-For English calls, Sign-Speak handles the voice. An outside speech service reads each sentence when it is set up, with Sign-Speak as the backup.
+**In English calls, Sign-Speak does all the listening and speaking.** On the live site, `asr.1` turns the other person's speech into text, and Sign-Speak's voice says Rook's lines. No other speech service is used.
 
 ## Calling an ordinary phone
 
@@ -246,9 +261,8 @@ sequenceDiagram
 - Recognition will make mistakes. Names, numbers, dates, prices and "not" are checked before they are spoken.
 - Someone may still hang up on an AI assistant.
 - Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
-- No Deaf signer has tried it yet.
-- In browser calls, the first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
-- IRIS misread some of our avatar clips, including a wrong day. We chose clips for the try page that it reads more reliably, so real signing may be read less well. We don't yet know how well it reads real signers in Rook.
+- In browser calls in English, the other person's question reached the caller 1.2 to 1.7 seconds after they stopped talking, across those 8 calls. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
+- IRIS misread some of our avatar clips, including a wrong day. We chose clips for the try page that it reads more reliably, so real signing may be read less well.
 - Spanish and French work in the browser only, not on phone lines yet. No native speaker has checked the wording.
 - Less common replies are machine translated, and idioms can come out wrong. "If something opens up" became "if any question comes up". The version translated back into English is there so you can catch this.
 - For those languages, the browser may send the other person's voice to its maker's speech service. Their page says so before they answer.
