@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { brief, decide, menuKey } from '../server/planner.ts';
+import { brief, decide, menuKey, rules } from '../server/planner.ts';
 import { mismatch } from '../server/facts.ts';
 import { MENU } from '../server/call.ts';
 import { plan } from './plan.ts';
@@ -60,4 +60,7 @@ test('a rewritten request that changes a detail is thrown away', async () => {
   assert.equal(good.from, 'model'); assert.deepEqual(good.questions, ['Morning or afternoon?']);
   const bad = await brief('Move my dentist appointment to Tuesday', 'Maya Lee', async () => ({ goal: 'Maya Lee would like to move a dentist appointment to Thursday.', questions: [] }));
   assert.equal(bad.from, 'request'); assert.match(bad.goal, /Tuesday/);
+});
+test('a confirmation number is never mistaken for being put on hold', () => {
+  const d = rules('Hold on, your confirmation number is 5206.', plan, []); assert.equal(d?.action, 'finish'); assert.equal((d as { confirmation: string }).confirmation, '5206');
 });

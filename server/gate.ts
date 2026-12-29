@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { COMMITS, facts, privateItem } from './facts.ts';
 
 export type Shared = { label: string; value: string };
-export type Plan = { name: string; sayDeaf: boolean; goal: string; notes: string; shared: Shared[] };
+export type Plan = { name: string; sayDeaf: boolean; goal: string; notes: string; shared: Shared[]; talk?: boolean };
 
 export type Approval = { id: string; text: string; via: 'sign' | 'tap' | 'type'; question: string | null; at: number; usedAt: number | null };
 export type Line =
@@ -12,7 +12,7 @@ export type Line =
   | { kind: 'approved'; approvalId: string };
 
 export const FIXED = {
-  open: (p: Plan) => `Hi, I'm calling for ${p.name}${p.sayDeaf ? ', who is Deaf' : ''}. ${p.goal} I'm an AI assistant. ${p.name.split(' ')[0]} will answer your questions ${p.sayDeaf ? 'in sign language' : 'through me'}, so there may be short pauses. I'm transcribing this call.`,
+  open: (p: Plan) => p.talk ? `Hi, this is a call from ${p.name}. ${p.sayDeaf ? `${p.name.split(' ')[0]} is Deaf and is talking to you in sign language. ` : ''}I'm an AI assistant. I'll speak the words and transcribe this call. ${p.goal}` : `Hi, I'm calling for ${p.name}${p.sayDeaf ? ', who is Deaf' : ''}. ${p.goal} I'm an AI assistant. ${p.name.split(' ')[0]} will answer your questions ${p.sayDeaf ? 'in sign language' : 'through me'}, so there may be short pauses. I'm transcribing this call.`,
   inbound: (p: Plan) => `Hi, you've reached ${p.name}. ${p.sayDeaf ? `${p.name.split(' ')[0]} is Deaf and answers in sign language. ` : ''}I'm an AI assistant. I'll speak the replies and transcribe this call. Go ahead.`,
   checking: (p: Plan) => `One moment, I'm checking with ${p.name.split(' ')[0]}.`,
   waiting: () => 'Still here. Thanks for waiting.',

@@ -6,10 +6,11 @@ import { Call, MENU, type Out, type Role, type Timing } from '../server/call.ts'
 import { createServer } from '../server/http.ts';
 import type { Voice } from '../server/signspeak.ts';
 import { plan } from './plan.ts';
+import { tidy } from '../server/reader.ts';
 
 const made: string[] = [];
 const voice: Voice = { prepare: t => { made.push(t); return Buffer.from(t).toString('hex').padEnd(40, '0').slice(0, 40); }, get: () => Promise.resolve(Buffer.from('mp3')) };
-const fast: Timing = { answerMs: 80, nudgeMs: 60, settleMs: 2, recheckMs: 10, holdMs: 60, menuRepeatMs: 1000 };
+const fast: Timing = { answerMs: 80, nudgeMs: 60, settleMs: 2, recheckMs: 10, holdMs: 60, menuRepeatMs: 1000, joinMs: 60 };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 function call(timing: Partial<Timing> = {}, withMenu = false, transcribe?: (b: Buffer) => Promise<string>) {
   const out: { to: Role; msg: Out }[] = [];
@@ -106,8 +107,41 @@ test('small talk does not bother the caller', async () => {
   const { c } = live(); for (const t of ['Sure.', 'Okay, great.', 'No problem.']) await say(c, t); assert.equal(c.state, 'live');
 });
 
+const reading = (texts: (string | Error)[], ms = 5, p: Partial<typeof plan> = {}) => {
+  const out: { to: Role; msg: Out }[] = [], sizes: number[] = [];
+  const c = new Call({ ...structuredClone(plan), ...p }, { voice, ask: null, withMenu: false, read: async b => { sizes.push(b.length); await wait(ms); const x = texts.shift() ?? ''; if (x instanceof Error) throw x; return x; }, transcribe: async () => 'Is Friday at 9 AM okay?', timing: { ...fast, answerMs: 5000, nudgeMs: 4000 }, emit: (to, msg) => out.push({ to, msg }) });
+  c.start(); c.pickUp(); const talk = (s = 3) => { c.speech(true); c.pcm(Buffer.alloc(32_000 * s)); c.speech(false); };
+  return { c, talk, sizes, voiced: () => out.filter(o => o.to === 'clinic' && o.msg.type === 'voice').map(o => String(o.msg.text)) };
+};
+test('words left over from the menu cannot become the answer', async () => {
+  const { c, talk } = reading(['Can I have her date of birth, please?']); talk(); c.heard('This is a practice line. For billing, press 2.'); await wait(20); await c.idle();
+  assert.equal(c.question!.short, 'Share your date of birth?'); assert.equal(c.question!.unsure, null); assert.ok(!c.record.some(e => /billing/.test(e.text)));
+});
+test('a short pause does not split a sentence', async () => {
+  const { c, talk, sizes } = reading(['No problem.', 'No problem. We have Tuesday at 3 PM. Would that work?']); talk(); await wait(20); talk(); await wait(20); await c.idle();
+  assert.equal(sizes[1], 2 * sizes[0]!); assert.equal(c.question!.short, 'Tuesday 3 PM. OK?'); assert.equal(c.record.filter(e => e.who === 'clinic').length, 1);
+  const y = reading(['We have', 'We have Tuesday at 3 PM. Would that work?'], 20); y.talk(); await wait(5); y.talk(); await wait(40); await y.c.idle(); assert.equal(y.c.record.filter(e => e.who === 'clinic').length, 1);
+});
+test('live recognition hearing another time warns the caller', async () => {
+  const { c, talk } = reading(['We have Tuesday at 3 PM. Would that work?']); talk(); await wait(20); await c.idle(); c.heard('We have Tuesday at 3 AM. Would that work?'); assert.equal(c.question!.unsure, 'PM or AM');
+});
+test('if the reader is down, the slower reading takes over', async () => {
+  const { c, talk } = reading([new Error('down')]); talk(); await wait(30); await c.idle(); assert.equal(c.question!.short, 'Friday 9 AM. OK?');
+});
+test('in a chat every line goes to the caller and nothing ends it but a person', async () => {
+  const { c, talk, voiced } = reading(['How are you, love?', 'Your booking is 12.', 'Okay, great.'], 5, { talk: true, goal: 'I wanted to say hello.' });
+  assert.match(voiced()[0]!, /AI assistant.*transcribe.*I wanted to say hello/); talk(); await wait(20); await c.idle(); assert.equal(c.question!.heard, 'How are you, love?');
+  c.choose("I'm good, thanks!", 'type', null); assert.equal(voiced().at(-1), "I'm good, thanks!"); talk(); await wait(20); await c.idle(); assert.equal(c.state, 'your_turn');
+  c.choose('Thanks!', 'type', null); talk(); await wait(20); await c.idle(); assert.equal(c.state, 'live'); assert.equal(voiced().length, 3);
+});
+test('the first time round, the menu waits for a matching choice', async () => {
+  const { c } = call({}, true); c.start(); c.heard('To speak to someone else, press 3.'); await wait(10); await c.idle(); assert.equal(c.state, 'menu');
+  c.heard('For appointments, press 1.'); await wait(10); await c.idle(); assert.equal(c.state, 'hold');
+});
+test('times are written one way', () => { assert.equal(tidy(' We have Tuesday at 3 p.m. Would that work?'), 'We have Tuesday at 3 PM. Would that work?'); assert.equal(tidy('Monday at 10am just opened up'), 'Monday at 10 AM just opened up'); assert.equal(tidy('Is it 3 p.m.?'), 'Is it 3 PM?'); });
+
 test('the server keeps each side to its own actions', async t => {
-  const s = createServer({ key: 'test', env: { MAX_SESSIONS_PER_DAY: '1' }, version: 't', voice, ask: null, timing: fast, session: async () => ({ secret: 'cs', expiresAt: 0, iceServers: [], url: '' }) }).listen(0);
+  const s = createServer({ key: 'test', env: { MAX_SESSIONS_PER_DAY: '1' }, version: 't', voice, ask: null, read: null, timing: fast, session: async () => ({ secret: 'cs', expiresAt: 0, iceServers: [], url: '' }) }).listen(0);
   after(() => s.close()); const port = (s.address() as AddressInfo).port, base = `http://127.0.0.1:${port}`;
   const post = (p: string, b: unknown, tk = '') => fetch(base + p, { method: 'POST', headers: { Authorization: `Bearer ${tk}` }, body: JSON.stringify(b) });
   const made = await (await post('/api/calls', { plan, menu: false })).json() as { id: string; callerToken: string; clinicToken: string };

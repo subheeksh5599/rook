@@ -17,7 +17,7 @@ export async function openSession(key: string, avatar: boolean) {
   const r = await call(key, '/realtime/client_secrets', { session: {
     modalities: avatar ? ['slr', 'asr', 'slg'] : ['slr', 'asr'],
     slr: { model: 'iris.5.glance', interim: { model: 'iris.5.glimpse', rate_hz: 3 }, fps: 30 },
-    asr: { model: 'asr.1', hint: 'A phone call with a clinic about an appointment.' },
+    asr: { model: 'asr.1', hint: 'An ordinary phone call.' },
     ...(avatar ? { slg: { model: 'slg.3.md', avatar: 'v2-subject-1' } } : {}),
   } });
   const s = await r.json() as { client_secret: { value: string; expires_at: number }; ice_servers: unknown[] };

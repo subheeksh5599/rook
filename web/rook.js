@@ -55,7 +55,7 @@ export class CallerSide extends Socket {
     await pc.setRemoteDescription({ type: 'answer', sdp: await a.text() });
     const ok = await admitted; if (ok?.type !== 'session.admitted') { this.closeSession(); throw new Error(ok?.error?.message ?? 'The signing session did not start.'); }
     this.pcm = b => this.clinicPcm(b);
-    this.on('line.audio', m => this.lineAudio(m.audio));
+    this.on('line.audio', m => this.lineAudio(m.audio)).on('pressed', () => this.stopLine()).on('state', m => { if (m.state !== 'menu' && m.state !== 'hold') this.stopLine(); });
     this.on('clinic.speech', m => { if (m.on) { this.turn++; this.unmute(); } else this.finishSpeech(); });
     this.emit('session', { ready: true });
   }
@@ -89,9 +89,13 @@ export class CallerSide extends Socket {
     const s = this.ac.createBufferSource(); s.buffer = b; s.connect(this.into);
     this.playAt = Math.max(this.playAt, this.ac.currentTime + 0.06); s.start(this.playAt); this.playAt += b.duration;
   }
+  /** Like a real phone line: a key press cuts the menu off. */
+  stopLine() { this.lineNo = (this.lineNo ?? 0) + 1; if (!this.line) return; try { this.line.stop(); } catch { /* already ended */ } this.line = null; this.playAt = 0; this.finishSpeech(); }
   async lineAudio(url) {
+    this.stopLine(); const no = this.lineNo;
     const b = await this.ac.decodeAudioData(await (await fetch(url)).arrayBuffer()), s = this.ac.createBufferSource();
-    s.buffer = b; s.connect(this.into); s.start(); this.playAt = this.ac.currentTime + b.duration; await this.finishSpeech();
+    if (no !== this.lineNo) return;
+    this.line = s; s.buffer = b; s.connect(this.into); s.start(); this.playAt = this.ac.currentTime + b.duration; await this.finishSpeech();
   }
   /** Muting for a moment makes speech recognition finish the sentence now, not seconds later. */
   async finishSpeech() {

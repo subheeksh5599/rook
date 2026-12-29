@@ -1,6 +1,6 @@
 // Runs one whole call live: menu, hold, a private question, a time, a confirmation and a call back.
 // Nothing is mocked. Maya's answers are generated ASL clips read by IRIS; the clinic's lines are generated speech.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from '../server/http.ts';
 process.loadEnvFile('.env');
@@ -8,7 +8,8 @@ const key = process.env.SIGN_SPEAK_API_KEY;
 await mkdir('experiments/out', { recursive: true });
 const says = { dob: 'Sure. Can I have her date of birth, please?', time: 'No problem. We have Tuesday at 3 PM. Would that work?', conf: 'Great, that is booked. Your confirmation number is 4 7 1 9.', back: 'Hi, Monday at 10 AM just opened up. Would you like it?', conf2: 'All done. Your confirmation number is 5 2 0 6.' };
 const audio = {};
-for (const k in says) { const r = await fetch('https://api.sign-speak.com/v1/audio/speech', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ input: says[k], voice: 'default-male' }) }); if (!r.ok) throw new Error(await r.text()); audio[k] = Buffer.from(await r.arrayBuffer()).toString('base64'); }
+await mkdir('experiments/out/lines', { recursive: true });
+for (const k in says) { const f = `experiments/out/lines/${k}.mp3`; let b = await readFile(f).catch(() => null); if (!b) { const r = await fetch('https://api.sign-speak.com/v1/audio/speech', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ input: says[k], voice: 'default-male' }) }); if (!r.ok) throw new Error(await r.text()); b = Buffer.from(await r.arrayBuffer()); await writeFile(f, b); } audio[k] = b.toString('base64'); }
 const srv = createServer({ key, env: process.env, version: 'check', timing: { holdMs: 6000 } }).listen(0);
 const base = `http://localhost:${srv.address().port}`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });

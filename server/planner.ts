@@ -18,7 +18,7 @@ const TIME = /\b(\d{1,2}(:\d\d)?\s*([ap]\.?m\.?|o'?clock)|(at|for) \d{1,2}(:\d\d
 const DAY = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|next week|(january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(st|nd|rd|th)?)\b/i;
 
 /** Picks a phone menu key whose label matches the goal. */
-export function menuKey(heard: string, goal: string): string | null {
+export function menuKey(heard: string, goal: string, orSomeone = true): string | null {
   const t = heard.toLowerCase().replace(/\bto\b(?= press)/g, '');
   const opts: { key: string; label: string }[] = [];
   const num: Record<string, string> = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', zero: '0' };
@@ -31,6 +31,7 @@ export function menuKey(heard: string, goal: string): string | null {
   const score = (l: string) => (l.match(/[a-z]{4,}/g) ?? []).filter(w => words.has(w.replace(/s$/, ''))).length;
   const best = opts.map(o => ({ ...o, s: score(o.label) })).sort((a, b) => b.s - a.s)[0]!;
   if (best.s > 0) return best.key;
+  if (!orSomeone) return null;
   return opts.find(o => /operator|speak|someone|representative|reception|other/.test(o.label))?.key ?? null;
 }
 
@@ -42,11 +43,11 @@ export function rules(heard: string, plan: Plan, spoken: string[]): Decision | n
     const keys = menuKey(t, plan.goal + ' ' + plan.notes);
     if (keys) return { action: 'press', keys };
   }
-  if (/\b(your call is important|please (hold|stay on the line)|all (of )?our .* (busy|assisting)|next available|connecting you|one moment|hold on|let me (check|look|see)|bear with me)\b/i.test(t) && !t.includes('?')) return { action: 'hold' };
-  if (/\b(don'?t|do not|can'?t|cannot|won'?t) (talk|speak|deal|take calls?|accept calls?)\b.*\b(ai|robot|machine|bot|assistant|computer)|\bnot (talking|speaking) to (a |an )?(ai|robot|machine|bot)|\bstop calling\b|\bnot interested\b/i.test(t)) return { action: 'refusing' };
-
+  // Checked before "hold on", because a confirmation number must never be missed.
   const conf = t.match(/\b(?:confirmation|reference|booking)(?: number| code)? (?:is|will be)[: ]*([a-z]{0,3}[- ]?\d[\d -]*)/i);
   if (conf) return { action: 'finish', summary: clip(spoken.at(-1) ?? 'The call ended with a confirmation.', 200), confirmation: conf[1]!.replace(/[\s-]+$/, '').trim() };
+  if (/\b(your call is important|please (hold|stay on the line)|all (of )?our .* (busy|assisting)|next available|connecting you|one moment|hold on|let me (check|look|see)|bear with me)\b/i.test(t) && !t.includes('?')) return { action: 'hold' };
+  if (/\b(don'?t|do not|can'?t|cannot|won'?t) (talk|speak|deal|take calls?|accept calls?)\b.*\b(ai|robot|machine|bot|assistant|computer)|\bnot (talking|speaking) to (a |an )?(ai|robot|machine|bot)|\bstop calling\b|\bnot interested\b/i.test(t)) return { action: 'refusing' };
 
   const item = privateItem(t);
   if (item) {
@@ -106,7 +107,7 @@ export async function decide(heard: string, plan: Plan, transcript: string[], sp
   if (!ask) return fallback;
   try {
     const raw = await ask(
-      'You help an AI phone assistant that calls a business for a caller who signs. Decide the next step. Reply with JSON: {"action","short","options","text"}. ' +
+      'You help an AI phone assistant that calls a person or a business for a caller who signs. Decide the next step. Reply with JSON: {"action","short","options","text"}. ' +
       'action "answer" only if the caller\'s plan already contains the full answer; put one short sentence in "text", never agree to anything. ' +
       'action "ask" when the caller must decide or supply something; "short" is the question in at most 8 plain words, "options" is up to 3 first-person replies the caller could choose. ' +
       '"hold" if they asked to wait. "refusing" if they refuse to talk to an AI. "wait" for small talk or an unfinished sentence. "finish" only if they said goodbye or that everything is done. ' +

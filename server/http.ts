@@ -7,10 +7,11 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { z, ZodError } from 'zod';
 import { Call, type Out, type Role, type Timing } from './call.ts';
 import { brief, model, type Ask } from './planner.ts';
+import { reader, type Read } from './reader.ts';
 import { openSession, SignSpeakError, transcriber, voice as makeVoice, type Voice } from './signspeak.ts';
 
 const text = (n: number) => z.string().trim().min(1).max(n);
-const PlanIn = z.object({ name: text(60), sayDeaf: z.boolean().default(true), goal: text(300), notes: z.string().trim().max(500).default(''), shared: z.array(z.object({ label: text(40), value: text(120) })).max(8).default([]) });
+const PlanIn = z.object({ name: text(60), sayDeaf: z.boolean().default(true), goal: text(300), talk: z.boolean().default(false), notes: z.string().trim().max(500).default(''), shared: z.array(z.object({ label: text(40), value: text(120) })).max(8).default([]) });
 const NewCall = z.object({ plan: PlanIn, menu: z.boolean().default(true) });
 const BriefIn = z.object({ request: text(400), name: text(60) });
 const CallerMsg = z.discriminatedUnion('type', [
@@ -29,10 +30,10 @@ class HttpError extends Error { status: number; constructor(status: number, m: s
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
-export type Options = { key: string; env: Record<string, string | undefined>; version: string; voice?: Voice; ask?: Ask | null; timing?: Partial<Timing>; session?: typeof openSession; transcribe?: (pcm: Buffer) => Promise<string> };
+export type Options = { key: string; env: Record<string, string | undefined>; version: string; voice?: Voice; ask?: Ask | null; timing?: Partial<Timing>; session?: typeof openSession; transcribe?: Read; read?: Read | null };
 
 export function createServer(o: Options): http.Server {
-  const voice = o.voice ?? makeVoice(o.key), ask = o.ask === undefined ? model(o.env) : o.ask, session = o.session ?? openSession, transcribe = o.transcribe ?? transcriber(o.key);
+  const voice = o.voice ?? makeVoice(o.key), ask = o.ask === undefined ? model(o.env) : o.ask, session = o.session ?? openSession, transcribe = o.transcribe ?? transcriber(o.key), read = o.read === undefined ? reader(o.env) : o.read;
   const calls = new Map<string, Call>(), sockets = new Map<string, Record<Role, Set<WebSocket>>>();
   const hits = new Map<string, { n: number; reset: number }>();
   const perDay = Number(o.env.MAX_SESSIONS_PER_DAY || 60); let day = '', used = 0;
@@ -57,13 +58,13 @@ export function createServer(o: Options): http.Server {
 
   async function route(q: http.IncomingMessage, r: http.ServerResponse) {
     const url = new URL(q.url ?? '/', 'http://x'), p = url.pathname, m = q.method;
-    if (p === '/api/health') return json(r, 200, { ok: true, version: o.version, calls: calls.size, model: Boolean(ask), sessionsLeftToday: day === new Date().toISOString().slice(0, 10) ? Math.max(0, perDay - used) : perDay });
+    if (p === '/api/health') return json(r, 200, { ok: true, version: o.version, calls: calls.size, model: Boolean(ask), reader: Boolean(read), sessionsLeftToday: day === new Date().toISOString().slice(0, 10) ? Math.max(0, perDay - used) : perDay });
     if (p === '/api/brief' && m === 'POST') { limit(ip(q), 'brief', 30, 3600_000); const b = BriefIn.parse(await body(q)); return json(r, 200, await brief(b.request, b.name, ask)); }
     if (p === '/api/calls' && m === 'POST') {
       limit(ip(q), 'call', 30, 3600_000);
       const b = NewCall.parse(await body(q));
       if (/\b(911|999|112|emergency|ambulance)\b/i.test(b.plan.goal)) throw new HttpError(422, 'Rook cannot make emergency calls. Text 911 where available, or use relay.');
-      const c: Call = new Call(b.plan, { voice, ask, withMenu: b.menu, transcribe, timing: o.timing, emit: (to, msg) => { for (const w of sockets.get(c.id)?.[to] ?? []) if (w.readyState === w.OPEN) w.send(JSON.stringify(msg)); } });
+      const c: Call = new Call(b.plan, { voice, ask, withMenu: b.menu, transcribe, read, timing: o.timing, emit: (to, msg) => { for (const w of sockets.get(c.id)?.[to] ?? []) if (w.readyState === w.OPEN) w.send(JSON.stringify(msg)); } });
       calls.set(c.id, c); sockets.set(c.id, { caller: new Set(), clinic: new Set() });
       return json(r, 201, { id: c.id, callerToken: c.tokens.caller, clinicToken: c.tokens.clinic });
     }
