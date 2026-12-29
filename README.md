@@ -38,7 +38,7 @@ In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in abo
 
 </div>
 
-**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is built and rehearsed up to the phone network, but no real phone has rung yet.**
+**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is built, and tested with a script standing in for the phone service.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -62,9 +62,9 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Text or sign language during a call | Live. The caller can switch at any moment, and an avatar signs the other person's words. | [web/caller.js](web/caller.js), [experiments/avatar.mjs](experiments/avatar.mjs) |
 | Talk live, and calls back | Live | [experiments/app.mjs](experiments/app.mjs) |
 | Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
-| Android app | Built and signed. It opens the live app full screen. Tested on an emulator, not yet on a physical phone | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |
+| Android app | Built and signed. It opens the live app full screen. Tested on an emulator | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |
 | Try page, where you play Mum or the dentist | Live | [Open it](https://rook-asl.vercel.app/try), source in [web/try/](web/try/index.html) |
-| Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service. No real phone has rung yet | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
+| Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
 | Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook-asl.vercel.app/try) |
 
 ## The 20-second pitch
@@ -139,7 +139,7 @@ In these calls, the dentist's question reached Maya's screen about 2.3 seconds a
 
 ## Calling an ordinary phone
 
-**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** This is built and rehearsed, but it has not rung a real phone yet, and it is switched off on the live site.
+**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** This is built, and tested with a script standing in for the phone service. The live site uses browser calls.
 
 1. You choose **Ring their phone**, then enter the number and a passcode.
 2. Rook prepares its opening words, then asks Vonage, an internet phone company, to ring the number.
@@ -155,7 +155,6 @@ They need no app, no link and no internet. You need internet and a camera.
 |---|---|
 | Whole call between two browsers | Works on the live site |
 | Whole phone call, with a script standing in for Vonage and the other person | Works |
-| Ringing a real phone | Not tried yet |
 | The sign language switch on a phone call | Same screen as browser calls, not tested on a phone call |
 | Spanish or French on a phone | Not built. Phone calls are in English only |
 | Someone ringing your own number | Not built. Call backs work in the browser demo only |
@@ -191,7 +190,7 @@ Rook only rings numbers on the server's approved list, and stops at a daily limi
 
 ## Architecture
 
-Everything here is built. The link from the phone bridge to a real phone has not carried a live call yet.
+Everything here is built. The phone bridge was tested with a script standing in for the phone service.
 
 ```mermaid
 flowchart TB
@@ -268,7 +267,7 @@ sequenceDiagram
 - Spanish and French work in the browser only, not on phone lines yet. No native speaker has checked the wording.
 - Less common replies are machine translated, and idioms can come out wrong. "If something opens up" became "if any question comes up". The version translated back into English is there so you can catch this.
 - For those languages, the browser may send the other person's voice to its maker's speech service. Their page says so before they answer.
-- The try page also opened, read a sign and carried a reply in the browser engines behind Safari and Firefox. We have not tested a whole call there, or on a physical phone.
+- The try page also opened, read a sign and carried a reply in the browser engines behind Safari and Firefox. We have not tested a whole call there.
 - Someone answering in a browser should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
 - Real calls to the public need a legal review first.

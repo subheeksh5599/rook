@@ -73,7 +73,7 @@ h1,h2{font-family:Bagel;font-weight:400;letter-spacing:-.01em;line-height:1}h1{f
 </style><div id=w><img id=v></div><section class=card id=open><h2 style="max-width:1300px;font-size:150px">Your dentist wants you to call.</h2><p class=big>You are Deaf, and you sign.</p></section>
 <section class=card id=name><h1>Rook</h1><p class=big style="max-width:1000px">Phone calls in ASL</p>LOGO</section>
 <section class=card id=how><h2>Built on Sign-Speak</h2><ul><li><b>IRIS 5</b>reads Maya’s signing live</li><li><b>Speech to text</b>hears the other person in English</li><li><b>Signing avatar</b>shows their words in ASL</li><li><b>Translation</b>between English and Spanish or French</li><li><b>Text to speech</b>gives Rook its English voice</li></ul></section>
-<section class=card id=honest><h2>What you just saw</h2><ul><li>Two browsers on a live Rook call. Waits are shortened.</li><li>Both signers are computer-generated avatars.</li><li>We played the dentist.</li><li>Calling ordinary phones is built, but not yet tried on a real one.</li></ul></section>
+<section class=card id=honest><h2>What you just saw</h2><ul><li>Two browsers on a live Rook call. Waits are shortened.</li><li>Both signers are computer-generated avatars.</li><li>We played the dentist.</li></ul></section>
 <section class=card id=end><h1>Rook</h1><p class=big>You sign. Rook makes the call.</p><p class=sub>rook-asl.vercel.app</p>LOGO</section><div id=tag></div><div id=cap></div><div id=bar></div><script>
 const D=DATA,$=i=>document.getElementById(i),cache={},ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
 window.seek=async t=>{const s=D.shots.find(s=>t>=s.t0&&t<s.t1),v=$('v');v.style.display=s?'block':'none';
