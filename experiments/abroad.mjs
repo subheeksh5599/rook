@@ -1,6 +1,7 @@
 // A whole call in two browsers. Maya signs in ASL to a camera. The dentist speaks Spanish or French out loud and hears it back.
 // Live: IRIS, translation, the browser's speech recognition and its voice. Not live: Maya is an avatar video, and the dentist's words are Mac text to speech.
 // Usage: node experiments/abroad.mjs <camera.mjpeg> [es|fr] [screenshots folder]   (Mac only, needs Chrome and ffmpeg)
+import { quietMic } from './quiet.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
@@ -13,8 +14,8 @@ const T = {
 for (const [k, t] of Object.entries(LINES)) { execFileSync('say', ['-v', T.voice, '-o', `${out}/${k}.aiff`, t]); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/${k}.aiff`, '-ar', '48000', '-ac', '1', `${out}/${k}.wav`]); sound[k] = (await readFile(`${out}/${k}.wav`)).toString('base64'); }
 const srv = createServer({ key: process.env.SIGN_SPEAK_API_KEY, env: process.env, version: 'spanish' }).listen(0), base = `http://localhost:${srv.address().port}`;
 const t0 = Date.now(), at = s => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s`, s), sleep = ms => new Promise(r => setTimeout(r, ms));
-const open = args => chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--mute-audio', ...args] });
-const b1 = await open(['--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${cam}`]), b2 = await open([]);
+const open = args => chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', ...quietMic, ...args] });
+const b1 = await open([`--use-file-for-fake-video-capture=${cam}`]), b2 = await open([]);
 let m, d;
 try {
   m = await b1.newPage({ viewport: { width: 390, height: 844 } }); d = await b2.newPage({ viewport: { width: 390, height: 844 } }); for (const [n, p] of [['maya', m], ['dentist', d]]) { p.on('pageerror', e => at(`${n} PAGE ERROR ${e.message}`)); }
