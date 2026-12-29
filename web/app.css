@@ -23,7 +23,7 @@ main { flex: 1; width: 100%; padding: 0 clamp(12px, 3vw, 40px) 32px; }
 .caller[data-state=start] .main, .caller[data-state=say] .main { background: var(--pink); }
 .caller[data-state=menu] .main, .caller[data-state=hold] .main, .caller[data-state=ringing] .main { background: var(--sky); }
 .caller[data-state=your_turn] .main { background: var(--mint); }
-.caller[data-state=incoming] .main, .other[data-state=ringing] .main { background: var(--tomato); }
+.caller[data-state=incoming] .main, .other[data-state=ringing] .main { background: var(--pink); }
 .caller[data-state=done] .main, .caller[data-state=refused] .main, .caller[data-state=followup] .main { background: #fff3c4; }
 .other .main { background: #e6f6ff; }
 .b { min-height: 52px; padding: 12px 20px; border: 0; border-radius: 18px; background: var(--white); color: var(--ink); font: 700 1.0625rem/1.2 var(--text); cursor: pointer; box-shadow: inset 0 0 0 2px var(--ink); touch-action: manipulation; }

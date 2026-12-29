@@ -14,5 +14,5 @@ L12|0|0|When the dentist calls back, Maya answers in A S L.
 L13|0|0|The other person can also speak Spanish. Maya still signs in A S L, and reads English.
 L14|0|0|She sees the Spanish, and what it means in English, before Rook says it.
 L15|0|0|Sign-Speak does the work underneath. It reads the signing live, hears the other person, signs their words, translates, and gives Rook its voice.
-L16|0|0|In this film, the call runs between two browsers. Both signers are computer-made, and we played the dentist. A fluent signer still needs to test Rook.
+L16|0|0|In this film, the call runs between two browsers. Both signers are computer-made, and we played the dentist.
 L17|0|0|Rook. You sign. Rook makes the call.

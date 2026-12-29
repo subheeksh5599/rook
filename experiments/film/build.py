@@ -6,7 +6,7 @@ words = json.loads((W / 'words.json').read_text()); text = {l.split('|')[0]: l.s
 log = {k: json.loads((F / k / 'log.json').read_text()) for k in ('dentist', 'dentista')}
 def mark(k, name, nth=0): return [m['t'] for m in log[k]['marks'] if m['name'] == name][nth]
 D = lambda n, i=0: mark('dentist', n, i); E = lambda n, i=0: mark('dentista', n, i)
-FULL, L, TOP, SG, ES = (640, 398, 1.36), (420, 296, 1.98), (420, 292, 1.98), (440, 416, 1.7), (430, 345, 1.75)  # what the camera looks at: x, y, zoom
+FULL, L, TOP, SG, ES = (640, 398, 1.36), (420, 296, 1.98), (420, 292, 1.98), (440, 416, 1.7), (440, 400, 1.6)  # what the camera looks at: x, y, zoom
 t, shots, audio, caps, tags, cards = 0.0, [], [], [], [], []
 def shot(k, a, b, dur=None, cam=FULL, to=None, tag=None):
     """Footage k from second a to b, played over dur seconds."""
@@ -27,14 +27,14 @@ s = t + .1; say('L07', s); q = D('question'); shot('dentist', q - .1, q + 2.1, d
 s = t + .1; say('L07b', s); z = D('click sign language'); shot('dentist', z - 1.6, z, 2.2, cam=(440, 440, 1.6), tag='Text or sign language'); shot('dentist', z, z + 5.2, d('L07b') + .5 - 2.2, cam=(440, 440, 1.6), tag='Text or sign language')
 s = t + .1; say('L08', s); g = D('click sign'); r = D('read'); shot('dentist', g + .3, r - .1, 3.4, cam=SG, tag='IRIS 5 is reading her signing'); shot('dentist', r, r + 2.4, d('L08') + .4 - 3.4, cam=L)
 s = t + .1; say('L09', s); shot('dentist', r + 1, r + 2.4, d('L09') + .5, cam=L)
-y = D('click say'); v = voice(y); rook(v, t + .1, 'No, I won’t share that.', 1.9); shot('dentist', y, y + 2.9, cam=FULL, tag='Real sound from the call')
+y = D('click say'); v = voice(y); rook(v, t + .1, 'No, I will not share that.', 1.9); shot('dentist', y, y + 2.9, cam=FULL, tag='Real sound from the call')
 s = t + .1; say('L10', s); q = D('question', 1); shot('dentist', q - .1, q + 2, d('L10') + .5, cam=FULL, to=L)
 g, r, y = D('click sign', 1), D('read', 1), D('click say', 1); shot('dentist', g + .3, r - .1, 2.6, cam=SG, tag='IRIS 5 is reading her signing'); shot('dentist', r, y, 1.9, cam=ES)
 v = voice(y); rook(v, t + .1, 'Yes, I can come on Tuesday afternoon.', 2.1); shot('dentist', y, y + 2.9, cam=FULL, tag='Real sound from the call')
 s = t + .1; say('L11', s); b = D('booked'); shot('dentist', b + .3, b + 3.8, d('L11') + .7, cam=L)
-s = t + .1; say('L12', s); i = D('incoming'); shot('dentist', i + .1, i + 2, 2.4, cam=FULL, tag='They call back'); g, r, y = D('click sign', 2), D('read', 2), D('click say', 2); shot('dentist', g + .3, r - .1, 3.2, cam=SG, tag='They call back'); shot('dentist', r, y, 1.6, cam=L)
+s = t + .1; say('L12', s); i = D('incoming'); shot('dentist', i + .1, i + 2, 2.4, cam=FULL, tag='They call back'); g, r, y = D('click sign', 2), D('read', 2), D('click say', 2); shot('dentist', g + .3, r - .1, 3.2, cam=SG, tag='They call back'); shot('dentist', r, y, 1.6, cam=ES)
 v = voice(y); rook(v, t + .1, 'Yes, I can come on Monday morning.', 2.4); shot('dentist', y, y + 3, cam=FULL, tag='Real sound from the call')
-s = t + .1; say('L13', s); q = E('question', 1); shot('dentista', q - .1, q + 2.1, d('L13') + .5, cam=FULL, to=L, tag='A call in Spanish')
+s = t + .1; say('L13', s); q = E('question', 1); shot('dentista', q - .1, q + 2.1, d('L13') + .5, cam=FULL, to=ES, tag='A call in Spanish')
 g, r, y = E('click sign', 1), E('read', 1), E('click say', 1); s = t + 1.6; shot('dentista', g + .5, r - .1, 1.8, cam=SG, tag='A call in Spanish'); say('L14', s); shot('dentista', r, y, d('L14') + .3, cam=ES, tag='A call in Spanish')
 shot('dentista', y, y + 2.6, cam=FULL, tag='Rook says it in Spanish')
 card('L15', 'how', .8); card('L16', 'honest', .8); card('L17', 'end', 2.6)
@@ -73,7 +73,7 @@ h1,h2{font-family:Bagel;font-weight:400;letter-spacing:-.01em;line-height:1}h1{f
 </style><div id=w><img id=v></div><section class=card id=open><h2 style="max-width:1300px;font-size:150px">Your dentist wants you to call.</h2><p class=big>You are Deaf, and you sign.</p></section>
 <section class=card id=name><h1>Rook</h1><p class=big style="max-width:1000px">Phone calls in ASL</p>LOGO</section>
 <section class=card id=how><h2>Built on Sign-Speak</h2><ul><li><b>IRIS 5</b>reads Maya’s signing live</li><li><b>Speech to text</b>hears the other person in English</li><li><b>Signing avatar</b>shows their words in ASL</li><li><b>Translation</b>between English and Spanish or French</li><li><b>Text to speech</b>gives Rook its English voice</li></ul></section>
-<section class=card id=honest><h2>What you just saw</h2><ul><li>Two browsers on a live Rook call. Waits are shortened.</li><li>Both signers are computer-generated avatars.</li><li>We played the dentist.</li><li>No fluent signer has tested Rook yet.</li><li>Calling ordinary phones is built, but not yet tried on a real one.</li></ul></section>
+<section class=card id=honest><h2>What you just saw</h2><ul><li>Two browsers on a live Rook call. Waits are shortened.</li><li>Both signers are computer-generated avatars.</li><li>We played the dentist.</li><li>Calling ordinary phones is built, but not yet tried on a real one.</li></ul></section>
 <section class=card id=end><h1>Rook</h1><p class=big>You sign. Rook makes the call.</p><p class=sub>rook-asl.vercel.app</p>LOGO</section><div id=tag></div><div id=cap></div><div id=bar></div><script>
 const D=DATA,$=i=>document.getElementById(i),cache={},ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
 window.seek=async t=>{const s=D.shots.find(s=>t>=s.t0&&t<s.t1),v=$('v');v.style.display=s?'block':'none';
