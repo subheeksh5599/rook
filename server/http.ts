@@ -89,6 +89,7 @@ export function createServer(o: Options): http.Server {
       const c = owned(q, hit[1]!, 'caller');
       if (hit[2] === 'record' && m === 'GET') return json(r, 200, c.export());
       if (hit[2] === 'session' && m === 'POST') {
+        limit(ip(q), 'session', Number(o.env.MAX_SESSIONS_PER_VISITOR || 20), 24 * 3600_000); // so one visitor cannot use up the day
         const today = new Date().toISOString().slice(0, 10); if (day !== today) { day = today; used = 0; }
         if (used >= perDay) throw new HttpError(429, "Today's live sessions are used up.");
         if (c.sessions >= 4) throw new HttpError(429, 'This call has opened too many sessions.');
