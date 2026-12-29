@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rook</string>
+    <string name="offline">Rook needs the internet. Check your connection and try again.</string>
+    <string name="server_down">Rook is not working right now. Please try again in a few minutes.</string>
+    <string name="try_again">Try again</string>
+    <string name="saved">Saved in your Downloads folder.</string>
+    <string name="not_saved">Rook could not save the file. Please try again.</string>
+    <string name="share_record">Save or share the call record</string>
+    <string name="no_app">No app on this phone can open that link.</string>
+</resources>

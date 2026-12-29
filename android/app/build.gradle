@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+// The signing key lives outside the repo. Without it, the release build is left unsigned.
+def keyFile = new File(System.getProperty('user.home'), '.rook-android/keystore.properties')
+def keys = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    namespace = 'app.rook.asl'
+    compileSdk { version = release(37) }
+
+    defaultConfig {
+        applicationId = 'app.rook.asl'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = '1.0'
+    }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile = file(keys.storeFile)
+            storePassword = keys.storePassword
+            keyAlias = keys.keyAlias
+            keyPassword = keys.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig = signingConfigs.findByName('release')
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Lets the page talk to the app, for one web address only.
+    implementation 'androidx.webkit:webkit:1.18.0'
+}
