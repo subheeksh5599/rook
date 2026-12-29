@@ -15,6 +15,7 @@ const PlanIn = z.object({ name: text(60), sayDeaf: z.boolean().default(true), go
 const NewCall = z.object({ plan: PlanIn, menu: z.boolean().default(true) });
 const BriefIn = z.object({ request: text(400), name: text(60) });
 const CallerMsg = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('plan'), plan: PlanIn }),
   z.object({ type: z.literal('start') }), z.object({ type: z.literal('accept') }), z.object({ type: z.literal('decline') }),
   z.object({ type: z.literal('heard'), text: text(600) }), z.object({ type: z.literal('signed'), text: z.string().max(600) }),
   z.object({ type: z.literal('confirm'), draftId: z.string().max(60) }), z.object({ type: z.literal('discard') }),
@@ -27,6 +28,7 @@ const ClinicMsg = z.discriminatedUnion('type', [
 ]);
 
 class HttpError extends Error { status: number; constructor(status: number, m: string) { super(m); this.status = status; } }
+const EMERGENCY = /\b(911|999|112|emergency|ambulance)\b/i, NO_EMERGENCY = 'Rook cannot make emergency calls. Text 911 where available, or use relay.';
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
@@ -63,7 +65,7 @@ export function createServer(o: Options): http.Server {
     if (p === '/api/calls' && m === 'POST') {
       limit(ip(q), 'call', 30, 3600_000);
       const b = NewCall.parse(await body(q));
-      if (/\b(911|999|112|emergency|ambulance)\b/i.test(b.plan.goal)) throw new HttpError(422, 'Rook cannot make emergency calls. Text 911 where available, or use relay.');
+      if (EMERGENCY.test(b.plan.goal)) throw new HttpError(422, NO_EMERGENCY);
       const c: Call = new Call(b.plan, { voice, ask, withMenu: b.menu, transcribe, read, timing: o.timing, emit: (to, msg) => { for (const w of sockets.get(c.id)?.[to] ?? []) if (w.readyState === w.OPEN) w.send(JSON.stringify(msg)); } });
       calls.set(c.id, c); sockets.set(c.id, { caller: new Set(), clinic: new Set() });
       return json(r, 201, { id: c.id, callerToken: c.tokens.caller, clinicToken: c.tokens.clinic });
@@ -94,8 +96,11 @@ export function createServer(o: Options): http.Server {
   async function file(q: http.IncomingMessage, r: http.ServerResponse, p: string) {
     let path: string; try { path = normalize(decodeURIComponent(p)); } catch { throw new HttpError(400, 'Bad path.'); }
     if (path.split('/').some(s => s.startsWith('.'))) throw new HttpError(404, 'Not found.');
-    const full = path.startsWith('/clips/') ? join('assets', path) : join('web', path.endsWith('/') ? path + 'index.html' : path);
-    const s = await stat(full).catch(() => null); if (!s?.isFile()) throw new HttpError(404, 'Not found.');
+    // The landing page is at /, and the app's own pages come first.
+    const name = path.endsWith('/') ? path + 'index.html' : path; let full = '', s = null;
+    for (const dir of path.startsWith('/clips/') ? ['assets'] : ['web', 'landing']) { full = join(dir, name); s = await stat(full).catch(() => null); if (s) break; }
+    if (s?.isDirectory()) { r.writeHead(308, { Location: `${path}/` }); return void r.end(); }
+    if (!s?.isFile()) throw new HttpError(404, 'Not found.');
     const h: Record<string, string | number> = { 'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes' };
     const range = q.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
     if (range && (range[1] || range[2])) {
@@ -134,11 +139,12 @@ export function createServer(o: Options): http.Server {
       // Clinic microphone audio goes straight to the caller's browser, which has it transcribed.
       if (binary) { if (who === 'clinic') { c.pcm(data as Buffer); for (const s of sockets.get(c.id)!.caller) if (s.readyState === s.OPEN && s.bufferedAmount < 500_000) s.send(data, { binary: true }); } return; }
       try { who === 'caller' ? fromCaller(c, CallerMsg.parse(JSON.parse(String(data)))) : fromClinic(c, ClinicMsg.parse(JSON.parse(String(data)))); }
-      catch (e) { const out: Out = { type: 'error', message: e instanceof ZodError || e instanceof SyntaxError ? 'That message was not understood.' : 'That did not work.' }; w.send(JSON.stringify(out)); }
+      catch (e) { const out: Out = { type: 'error', message: e instanceof HttpError ? e.message : e instanceof ZodError || e instanceof SyntaxError ? 'That message was not understood.' : 'That did not work.' }; w.send(JSON.stringify(out)); }
     });
   }
   function fromCaller(c: Call, m: z.infer<typeof CallerMsg>) {
     switch (m.type) {
+      case 'plan': if (EMERGENCY.test(m.plan.goal)) throw new HttpError(422, NO_EMERGENCY); return c.setPlan(m.plan);
       case 'start': return c.start(); case 'accept': return c.accept(); case 'decline': return c.decline();
       case 'heard': return c.heard(m.text); case 'hearing': return c.hearing(); case 'signed': return c.signed(m.text); case 'confirm': return c.confirm(m.draftId);
       case 'discard': return c.discard(); case 'choose': return c.choose(m.text, m.via, m.questionId); case 'stop': return c.stopVoice(); case 'hangup': return c.hangUp('caller');

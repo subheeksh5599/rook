@@ -29,10 +29,10 @@ export class CallerSide extends Socket {
   hangUp() { this.send({ type: 'hangup' }); }
 
   /** Opens one Sign-Speak session. Call it from a tap, before the clinic answers. */
-  async openSession({ avatar = false } = {}) {
+  async openSession({ avatar = false, ac: given = null } = {}) {
     const r = await fetch(`/api/calls/${this.callId}/session`, { method: 'POST', headers: { Authorization: `Bearer ${this.token}` }, body: JSON.stringify({ avatar }) });
     const s = await r.json(); if (!r.ok) throw new Error(s.error);
-    const ac = this.ac = new AudioContext(); await ac.resume();
+    const ac = this.ac = given ?? new AudioContext(); void ac.resume();
     this.into = ac.createMediaStreamDestination();
     // A faint noise floor keeps audio flowing, so the end of a sentence is noticed.
     const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * 0.0006;
@@ -122,11 +122,17 @@ export class ClinicSide extends Socket {
   /** Streams the microphone while someone is talking. */
   async listen(stream) {
     stream ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const ac = this.ac = new AudioContext(); await ac.resume();
-    const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })); await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-    const node = new AudioWorkletNode(ac, 'tap'); ac.createMediaStreamSource(stream).connect(node); node.connect(ac.destination);
-    let talking = false, loud = 0, quiet = 0; const before = [];
+    const frames = this.frames(stream), ac = frames ? null : this.ac = new AudioContext(); let node = { port: {} };
+    if (ac) {
+      await ac.resume(); const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })); await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      node = this.node = new AudioWorkletNode(ac, 'tap'); ac.createMediaStreamSource(stream).connect(node); node.connect(ac.destination);
+    }
+    let talking = false, loud = 0, quiet = 0, heardAt = 0; const before = [];
+    // A microphone that is muted or unplugged mid-sentence stops sending. That counts as silence.
+    setInterval(() => { if (talking && performance.now() - heardAt > 700) { talking = false; loud = 0; this.send({ type: 'speech', on: false }); } }, 150);
     node.port.onmessage = ({ data }) => {
+      heardAt = performance.now();
+      if (this.quiet) { before.length = 0; loud = 0; if (talking) { talking = false; this.send({ type: 'speech', on: false }); } return; } // Rook's own voice is playing
       let e = 0; for (const v of data) e += v * v; const level = Math.sqrt(e / data.length), ms = data.length / 16;
       this.emit('level', { level });
       const pcm = new Int16Array(data.length); for (let i = 0; i < data.length; i++) pcm[i] = Math.max(-1, Math.min(1, data[i])) * 32767;
@@ -134,6 +140,20 @@ export class ClinicSide extends Socket {
       if (!talking) { before.push(pcm.buffer); if (before.length > 10) before.shift(); }
       if (!talking && loud >= 80) { talking = true; this.send({ type: 'speech', on: true }); for (const b of before.splice(0)) this.send(b); return; }
       if (talking) { this.send(pcm.buffer); if (quiet >= 550) { talking = false; loud = 0; this.send({ type: 'speech', on: false }); } }
+    };
+    if (frames) void frames(node.port.onmessage);
+  }
+  /** Reads the microphone track directly where the browser allows it. Going through an AudioContext can lose sound on long calls. */
+  frames(stream) {
+    const track = stream.getAudioTracks()[0]; if (!('MediaStreamTrackProcessor' in globalThis) || !track || this.viaContext) return null;
+    return async give => {
+      const r = new MediaStreamTrackProcessor({ track, maxBufferSize: 200 }).readable.getReader(); let out = [], pos = 0;
+      for (;;) {
+        const { value: f, done } = await r.read(); if (done) return;
+        const x = new Float32Array(f.numberOfFrames), step = f.sampleRate / 16000; f.copyTo(x, { planeIndex: 0, format: 'f32-planar' }); f.close();
+        for (; pos < x.length; pos += step) out.push(x[Math.floor(pos)]); pos -= x.length;
+        if (out.length >= 640) { give({ data: Float32Array.from(out) }); out = []; }
+      }
     };
   }
 }

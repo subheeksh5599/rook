@@ -3,6 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from '../server/http.ts';
+import { reader, wav } from '../server/reader.ts';
 process.loadEnvFile('.env');
 const key = process.env.SIGN_SPEAK_API_KEY;
 await mkdir('experiments/out', { recursive: true });
@@ -10,7 +11,9 @@ const says = { dob: 'Sure. Can I have her date of birth, please?', time: 'No pro
 const audio = {};
 await mkdir('experiments/out/lines', { recursive: true });
 for (const k in says) { const f = `experiments/out/lines/${k}.mp3`; let b = await readFile(f).catch(() => null); if (!b) { const r = await fetch('https://api.sign-speak.com/v1/audio/speech', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ input: says[k], voice: 'default-male' }) }); if (!r.ok) throw new Error(await r.text()); b = Buffer.from(await r.arrayBuffer()); await writeFile(f, b); } audio[k] = b.toString('base64'); }
-const srv = createServer({ key, env: process.env, version: 'check', timing: { holdMs: 6000 } }).listen(0);
+const read = reader(process.env), heard = []; let nth = 0;
+const saving = async pcm => { const n = ++nth; if (process.env.SAVE_AUDIO) await writeFile(`${process.env.SAVE_AUDIO}-${n}.wav`, wav(pcm)); const s = await read(pcm); heard.push(s); return s; };
+const srv = createServer({ key, read: read && saving, env: process.env, version: 'check', timing: { holdMs: 6000 } }).listen(0);
 const base = `http://localhost:${srv.address().port}`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
 try {

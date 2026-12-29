@@ -117,6 +117,10 @@ test('words left over from the menu cannot become the answer', async () => {
   const { c, talk } = reading(['Can I have her date of birth, please?']); talk(); c.heard('This is a practice line. For billing, press 2.'); await wait(20); await c.idle();
   assert.equal(c.question!.short, 'Share your date of birth?'); assert.equal(c.question!.unsure, null); assert.ok(!c.record.some(e => /billing/.test(e.text)));
 });
+test('captions arriving mid-sentence never trigger an answer', async () => {
+  const { c } = reading(['Great, that is booked. Your confirmation number is 4719.']); c.speech(true); c.pcm(Buffer.alloc(96_000)); c.heard('Great, that is good.'); c.hearing(); await wait(30); await c.idle(); assert.equal(c.question, null); assert.equal(c.state, 'live');
+  c.speech(false); await wait(20); await c.idle(); assert.equal(c.result!.confirmation, '4719');
+});
 test('a short pause does not split a sentence', async () => {
   const { c, talk, sizes } = reading(['No problem.', 'No problem. We have Tuesday at 3 PM. Would that work?']); talk(); await wait(20); talk(); await wait(20); await c.idle();
   assert.equal(sizes[1], 2 * sizes[0]!); assert.equal(c.question!.short, 'Tuesday 3 PM. OK?'); assert.equal(c.record.filter(e => e.who === 'clinic').length, 1);

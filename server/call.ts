@@ -1,6 +1,6 @@
 // One phone call: its state, its questions and its record.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Gate, Refused, type FixedId, type Line, type Plan } from './gate.ts';
+import { FIXED, Gate, Refused, type FixedId, type Line, type Plan } from './gate.ts';
 import { conflict, facts, joinDigits, mismatch } from './facts.ts';
 import { decide, menuKey, rules, type Ask, type Decision } from './planner.ts';
 import type { Read } from './reader.ts';
@@ -52,10 +52,14 @@ export class Call {
 
   snapshot(role: Role): Out {
     const base = { type: 'snapshot', id: this.id, state: this.state, inbound: this.inbound, transcript: this.record.map(({ at, who, text }) => ({ at, who, text })), result: this.result };
-    return role === 'caller' ? { ...base, plan: this.gate.plan, question: this.question, draft: this.draft } : { ...base, callerName: this.gate.plan.name };
+    return role === 'caller' ? { ...base, plan: this.gate.plan, question: this.question && { ...this.question, leftMs: this.question.deadline - Date.now() }, draft: this.draft, opening: this.opening() } : { ...base, callerName: this.gate.plan.name };
   }
 
+  private opening() { return FIXED.open(this.gate.plan); }
+
   // ---- caller ----
+  /** The plan can change until the call starts. The caller sees the exact opening words. */
+  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); }
   start() {
     if (this.state !== 'plan') return;
     for (const id of ['open', 'checking', 'waiting', 'followup', 'bye'] as FixedId[]) this.voice.prepare(this.gate.allow({ kind: 'fixed', id }));
@@ -124,7 +128,7 @@ export class Call {
     this.settle();
   }
   /** More words are on the way, so do not answer half a sentence. */
-  hearing() { if (this.heardParts.length) this.after('settle', 2500, () => this.flush()); }
+  hearing() { if (this.read && this.listening()) return; if (this.heardParts.length) this.after('settle', 2500, () => this.flush()); }
   typed(text: string) { if (this.state === 'live' || this.state === 'your_turn' || (this.state === 'hold' && this.personOn)) this.handle(text.trim()); }
 
   hangUp(by: Role) {
@@ -174,7 +178,7 @@ export class Call {
   private unsure(split: string) {
     if (!this.question) return;
     const ask = 'Sorry, could you repeat the day and time, please?';
-    this.question = { ...this.question, unsure: split, options: [ask, ...this.question.options.filter(o => o !== AGAIN)] }; this.voice.prepare(ask); this.emit('caller', { type: 'question', ...this.question });
+    this.question = { ...this.question, unsure: split, options: [ask, ...this.question.options.filter(o => o !== AGAIN)] }; this.voice.prepare(ask); this.showQuestion();
   }
 
   private settle() {
@@ -249,7 +253,7 @@ export class Call {
       this.result = { approved: this.lastApproved(), confirmation: null, summary: 'They would not continue with an AI assistant.' };
       this.setState('refused'); return;
     }
-    if (this.direct) { if (d.action === 'ask' && this.question) { this.question = { ...this.question, short: d.short, options: d.options.length ? d.options : [AGAIN], item: d.item ?? null }; this.emit('caller', { type: 'question', ...this.question }); } return; }
+    if (this.direct) { if (d.action === 'ask' && this.question) { this.question = { ...this.question, short: d.short, options: d.options.length ? d.options : [AGAIN], item: d.item ?? null }; this.showQuestion(); } return; }
     if (d.action === 'hold') { this.personOn = true; this.clearQuestion(); this.setState('hold'); return; }
     if (d.action === 'answer') {
       try { this.say({ kind: 'plan', text: d.text }); return; }
@@ -265,7 +269,7 @@ export class Call {
     this.question = { id: randomUUID(), heard, short: d.short, options: d.options, item: d.item ?? null, deadline: Date.now() + this.t.answerMs * (this.direct ? 2 : 1), unsure: null };
     this.setState('your_turn');
     for (const o of d.options) this.voice.prepare(o);
-    this.emit('caller', { type: 'question', ...this.question });
+    this.showQuestion();
     this.after('nudge', this.direct ? 5000 : this.t.nudgeMs, () => { if (this.state === 'your_turn') this.say({ kind: 'fixed', id: this.direct ? 'checking' : 'waiting' }); });
     this.after('answer', this.t.answerMs * (this.direct ? 2 : 1), () => {
       if (this.state !== 'your_turn') return;
@@ -275,6 +279,7 @@ export class Call {
     });
   }
 
+  private showQuestion() { if (this.question) this.emit('caller', { type: 'question', ...this.question, leftMs: this.question.deadline - Date.now() }); }
   private clearQuestion() {
     for (const k of ['nudge', 'answer']) { clearTimeout(this.timers.get(k)); this.timers.delete(k); }
     if (this.question) { this.question = null; this.emit('caller', { type: 'question.cleared' }); }
