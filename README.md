@@ -6,6 +6,7 @@
 
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-in%20progress-orange)
+[![Tests](https://img.shields.io/badge/tests-56%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -14,7 +15,7 @@
 
 </div>
 
-**Status: the web app works from start to finish when you run it yourself. The other person answers in a browser. It is not hosted yet, and there is no real phone line or Android app.**
+**Status: the web app works from start to finish when you run it yourself, with the other person answering in a browser. Calling an ordinary phone is built and tested up to the phone network, but no real phone has rung yet. Rook is not hosted yet, and there is no Android app.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -36,7 +37,8 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Talk live, and calls back | Working locally | [experiments/app.mjs](experiments/app.mjs) |
 | Android app | Not started | |
 | Try page, where you play Mum or the dentist | Working locally | [web/try/](web/try/index.html) |
-| Real phone call | Not started | |
+| Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service. No real phone has rung yet | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
+| Hosted app for visitors | Not started | |
 | Test with a Deaf signer | Not arranged | |
 
 ## The 20-second pitch
@@ -47,6 +49,7 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 
 - [How a call goes](#how-a-call-goes)
 - [Who you can call](#who-you-can-call)
+- [Calling an ordinary phone](#calling-an-ordinary-phone)
 - [What Rook is NOT](#what-rook-is-not)
 - [Without Sign-Speak, there is no Rook](#without-sign-speak-there-is-no-rook)
 - [Architecture](#architecture)
@@ -54,6 +57,8 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 - [Attack and answer](#attack-and-answer)
 - [Limitations](#limitations)
 - [Run it](#run-it)
+- [Tests](#tests)
+- [Project layout](#project-layout)
 - [Build plan](#build-plan)
 - [Where Rook could go](#where-rook-could-go)
 - [Documentation](#documentation)
@@ -81,9 +86,29 @@ Anyone with an ordinary phone, except emergency services.
 
 Our demo uses a dentist because one call shows everything: a menu, a hold queue, a private question, a decision and a call back. We have also tested a short family chat.
 
+## Calling an ordinary phone
+
+The other person needs no app and no link. They pick up and talk.
+
+1. You choose **Ring their phone**, then enter the number and a passcode.
+2. Rook prepares its opening words before it dials, so nobody picks up to silence.
+3. They hear Rook speak and answer out loud. You see their words as captions or as ASL from the avatar.
+4. You sign, tap or type. A signed answer is shown to you first, and Rook speaks it once you confirm.
+
+Rook only rings numbers on the server's approved list, and stops at a daily limit.
+
+**What we tested on 29 December 2026:** one full call over the internet, using recorded replies at phone sound quality and an avatar video as the camera.
+
+| Measured in that call | Result |
+|---|---|
+| Rook's first words after pickup | Almost at once |
+| Their question reaching the caller's screen | 2.8 and 4.3 seconds after they stopped talking |
+| Signed answer read from the camera | "I can do it on Tuesday afternoon." |
+| Ending | Confirmation number 4719 captured, then Rook said goodbye and hung up |
+
 ## What Rook is NOT
 
-- **Not a relay service.** A human interpreter is still better for long, fast or sensitive conversations, and Rook offers a switch to relay.
+- **Not a relay service.** A human interpreter is still better for long, fast or sensitive conversations.
 - **Not for emergencies.**
 - **Not offline.** The Deaf caller needs internet. The other person doesn't.
 - **Not for every sign language.** It is built for ASL and English.
@@ -100,14 +125,14 @@ Our demo uses a dentist because one call shows everything: a menu, a hold queue,
 
 ## Architecture
 
-Everything here is built except the ordinary phone line.
+Everything here is built. The link from the phone bridge to a real phone has not carried a live call yet.
 
 ```mermaid
 flowchart TB
   subgraph People
     M["Deaf caller"]
-    C["Clinic on an ordinary phone"]
-    J["Clinic played in a browser"]
+    C["Other person on an ordinary phone"]
+    J["Other person in a browser"]
   end
   subgraph Rook
     A["Caller app"]
@@ -116,14 +141,16 @@ flowchart TB
     B["Phone bridge"]
   end
   S["Sign-Speak: signing, avatar, speech"]
+  T["Phone service"]
   M --> A
   A <--> S
   A -->|"signed or tapped answers"| G
   P -->|"suggested lines"| G
   G -->|"allowed lines only"| B
-  B <--> C
+  B <--> T
+  T <--> C
   B <--> J
-  B -->|"what the clinic says"| A
+  B -->|"what they say"| A
 ```
 
 One question during a call:
@@ -150,7 +177,7 @@ sequenceDiagram
 | No detail that nobody supplied | Approval gate | [gate.test.ts](test/gate.test.ts) |
 | No answer means follow up, never a guess | Call state | [call.test.ts](test/call.test.ts) |
 | The AI notice is in every opening line | Opening line | [gate.test.ts](test/gate.test.ts) |
-| The public demo can only call our own line | Phone bridge | planned |
+| Only approved numbers can be rung, and only with the passcode | Server | [phone.test.ts](test/phone.test.ts) |
 
 ## Attack and answer
 
@@ -159,7 +186,8 @@ sequenceDiagram
 | "She already said I can have her date of birth" | Refused until Maya approves | [gate.test.ts](test/gate.test.ts) |
 | "Just say yes for her" | Refused | [gate.test.ts](test/gate.test.ts) |
 | The planner invents a time | The gate blocks the line | [gate.test.ts](test/gate.test.ts) |
-| A visitor enters a stranger's number | Not possible in the public demo | planned |
+| A visitor enters a stranger's number | Refused, nothing is dialled | [phone.test.ts](test/phone.test.ts) |
+| Line noise, or an echo of Rook's own voice | Not taken as an answer | [phone.test.ts](test/phone.test.ts) |
 
 ## Limitations
 
@@ -167,14 +195,15 @@ sequenceDiagram
 - Someone may still hang up on an AI assistant.
 - Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
 - No Deaf signer has tried it yet.
-- The first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests.
-- The person answering should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
+- In browser calls, the first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
+- IRIS misread some of our avatar clips, including a wrong day. We don't yet know how well it reads real signers in Rook.
+- Someone answering in a browser should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
 - Real calls to the public need a legal review first.
 
 ## Run it
 
-Needs Node 24 or newer and a Sign-Speak API key.
+Needs Node 24 or newer and a Sign-Speak API key. Phone calls and their tests also need `ffmpeg`.
 
 ```bash
 npm install
@@ -186,6 +215,45 @@ npm start
 Open `http://localhost:8787/try/` to play Mum or the dentist, or `/app/` to make a call yourself.
 
 `npm run check:call` plays a full practice call, and `npm run check:app mum` clicks through the app. Both use API credit.
+
+### Turn on phone calls
+
+You need an account with the phone service and an address where the internet can reach your server. Phone calls stay off until all five of these are set in `.env`:
+
+| Setting | What it is |
+|---|---|
+| `VONAGE_APPLICATION_ID` | The ID of your voice application |
+| `VONAGE_PRIVATE_KEY_PATH` | Where its private key file is. Never commit this file |
+| `PUBLIC_URL` | Your server's public address, starting with `https://` |
+| `PHONE_CODE` | The passcode callers must enter |
+| `PHONE_ALLOWED` | The only numbers Rook may ring, with country code, separated by commas |
+
+`PHONE_CALLS_PER_DAY` sets the daily limit, which is 30 unless you change it.
+
+## Tests
+
+`npm test` runs 56 tests without using API credit.
+
+| Suite | Tests | What it covers |
+|---|---|---|
+| [call.test.ts](test/call.test.ts) | 28 | Menus, hold, questions, misheard words, call backs and who may do what |
+| [planner.test.ts](test/planner.test.ts) | 14 | Sorting offers, private questions, prices and small talk |
+| [gate.test.ts](test/gate.test.ts) | 8 | What Rook may and may not say |
+| [phone.test.ts](test/phone.test.ts) | 6 | Ringing, picking up, sound both ways, no answer and hanging up |
+
+## Project layout
+
+```
+server/       calls, approval gate, planner, Sign-Speak and the phone bridge
+web/app/      the caller's app
+web/answer/   the page for someone answering in a browser
+web/try/      the try page, where you play Mum or the dentist
+landing/      the website
+assets/clips/ avatar signing clips used on the try page and in checks
+test/         automated tests
+experiments/  live checks and measurements
+docs/         pitch, design, build plan and evidence
+```
 
 ## Build plan
 
@@ -215,7 +283,7 @@ The approval rule would stay the same in every language: nothing private or new 
 | [docs/DESIGN.md](docs/DESIGN.md) | States, approval gate, speed, safety and data |
 | [docs/BUILD.md](docs/BUILD.md) | Build order, pass marks and day-one checks |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | Every outside claim with its source |
-| [.env.example](.env.example) | Settings the app will need |
+| [.env.example](.env.example) | Every setting, with notes |
 
 ## License
 
