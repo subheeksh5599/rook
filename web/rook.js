@@ -1,5 +1,15 @@
 // Browser side of a Rook call. The app imports CallerSide; the clinic page imports ClinicSide.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** Chrome sends blurry video for the first seconds of a connection. This asks it to start at a quality IRIS can read. Other browsers ignore it. */
+const sharpFromStart = sdp => sdp.split(/(?=^m=)/m).map(part => {
+  if (!part.startsWith('m=video')) return part;
+  const extra = 'x-google-start-bitrate=2500;x-google-min-bitrate=800';
+  for (const [line, id] of part.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000\r?\n/gmi)) {
+    const fmtp = new RegExp(`^(a=fmtp:${id} [^\\r\\n]*)`, 'm');
+    part = fmtp.test(part) ? part.replace(fmtp, `$1;${extra}`) : part.replace(line, `${line}a=fmtp:${id} ${extra}\r\n`);
+  }
+  return part;
+}).join('');
 
 class Socket extends EventTarget {
   constructor(callId, token) { super(); this.q = `call=${callId}&token=${encodeURIComponent(token)}`; this.closed = false; this.tries = 0; this.open(); }
@@ -38,21 +48,21 @@ export class CallerSide extends Socket {
     const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * 0.0006;
     const floor = ac.createBufferSource(); floor.buffer = nb; floor.loop = true; floor.connect(this.into); floor.start();
     // A blank picture stands in until the camera is needed.
-    const blank = Object.assign(document.createElement('canvas'), { width: 640, height: 480 }), bx = blank.getContext('2d');
-    this.blankTimer = setInterval(() => { bx.fillStyle = '#777'; bx.fillRect(0, 0, 640, 480); }, 200);
+    const blank = Object.assign(document.createElement('canvas'), { width: 688, height: 512 }), bx = blank.getContext('2d');
+    this.blankTimer = setInterval(() => { bx.fillStyle = '#777'; bx.fillRect(0, 0, 688, 512); }, 33);
     const pc = this.pc = new RTCPeerConnection({ iceServers: s.iceServers }), dc = this.dc = pc.createDataChannel('sign-speak-events');
     dc.onmessage = e => this.event(JSON.parse(e.data));
     pc.ontrack = e => { if (e.track.kind === 'video') this.emit('avatar', { stream: new MediaStream([e.track]) }); };
     pc.onconnectionstatechange = () => { if (['failed', 'disconnected'].includes(pc.connectionState)) this.emit('session', { ready: false }); };
     pc.addTrack(this.into.stream.getAudioTracks()[0], this.into.stream);
-    this.blank = blank.captureStream(10).getVideoTracks()[0]; this.video = pc.addTrack(this.blank, new MediaStream([this.blank]));
+    this.blank = blank.captureStream(30).getVideoTracks()[0]; this.video = pc.addTrack(this.blank, new MediaStream([this.blank]));
     const admitted = this.next(m => m.type === 'session.admitted' || (m.type === 'error' && m.fatal), 90_000);
     await pc.setLocalDescription(await pc.createOffer());
     await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); }), sleep(2500)]);
     const a = await fetch(s.url, { method: 'POST', headers: { Authorization: `Bearer ${s.secret}`, 'Content-Type': 'application/sdp' }, body: pc.localDescription.sdp });
     if (a.status !== 201) throw new Error('Could not open the signing session.');
     this.leave = () => fetch(new URL(a.headers.get('Location'), s.url), { method: 'DELETE', keepalive: true, headers: { Authorization: `Bearer ${s.secret}` } }).catch(() => {});
-    await pc.setRemoteDescription({ type: 'answer', sdp: await a.text() });
+    await pc.setRemoteDescription({ type: 'answer', sdp: sharpFromStart(await a.text()) });
     const ok = await admitted; if (ok?.type !== 'session.admitted') { this.closeSession(); throw new Error(ok?.error?.message ?? 'The signing session did not start.'); }
     this.pcm = b => this.clinicPcm(b);
     this.on('line.audio', m => this.lineAudio(m.audio)).on('pressed', () => this.stopLine()).on('state', m => { if (m.state !== 'menu' && m.state !== 'hold') this.stopLine(); });
@@ -75,9 +85,13 @@ export class CallerSide extends Socket {
   tell(m) { if (this.dc?.readyState === 'open') this.dc.send(JSON.stringify({ event_id: crypto.randomUUID(), ...m })); }
 
   /** Shows a camera or clip track to IRIS and starts reading. */
-  async startSigning(track) { await this.video.replaceTrack(track); await sleep(120); this.tell({ type: 'slr.start' }); }
+  async startSigning(track) {
+    // The new picture needs a moment to arrive in good quality. Starting too early makes IRIS misread the first sign.
+    await this.video.replaceTrack(track); await sleep(600); this.tell({ type: 'slr.start' }); await sleep(150);
+  }
   /** Stops reading. The text comes back from the server as a draft to check. */
   async stopSigning() {
+    await sleep(250); // the last sign is still on its way
     const done = this.next(m => m.type === 'slr.transcript.done', 9000); this.tell({ type: 'slr.stop' });
     const m = await done; await this.video.replaceTrack(this.blank);
     this.send({ type: 'signed', text: m?.text ?? '' }); return m?.text ?? '';

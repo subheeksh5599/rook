@@ -1,8 +1,8 @@
 {
-  "brief": "Please move my dentist appointment to next week, any afternoon.",
+  "brief": "I need to move my dentist appointment to next week, in the afternoon.",
   "accept": "Yes, please book that for me.",
   "decline": "No, that does not work for me.",
-  "no_share": "No, I do not want to share that.",
+  "no_share": "No, I will not share that.",
   "tuesday": "Yes, I can come on Tuesday afternoon.",
   "monday": "Yes, I can come on Monday morning.",
   "not_monday": "I can not come on Monday.",

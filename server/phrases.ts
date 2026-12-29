@@ -69,9 +69,9 @@ const fr: Language = {
 };
 export const LANGUAGES: Record<string, Language> = { es, fr };
 
-const plain = (s: string) => s.toLowerCase().replace(/[’]/g, "'").replace(/\bcan ?not\b|\bcan't\b/g, 'cannot').replace(/\bdon't\b/g, 'do not').replace(/\bdoesn't\b/g, 'does not').replace(/\bi'm\b/g, 'i am').replace(/\bi'll\b/g, 'i will').replace(/\bi'd\b/g, 'i would').replace(/\b(that|how)'s\b/g, '$1 is').replace(/(?<!\d):|:(?!\d)/g, ' ').replace(/[^\p{L}\p{N}': ]/gu, ' ').replace(/\s+/g, ' ').trim();
+const plain = (s: string) => s.toLowerCase().replace(/[’]/g, "'").replace(/\bcan ?not\b|\bcan't\b/g, 'cannot').replace(/\bdon't\b/g, 'do not').replace(/\bwon't\b/g, 'will not').replace(/\bdoesn't\b/g, 'does not').replace(/\bi'm\b/g, 'i am').replace(/\bi'll\b/g, 'i will').replace(/\bi'd\b/g, 'i would').replace(/\b(that|how)'s\b/g, '$1 is').replace(/(?<!\d):|:(?!\d)/g, ' ').replace(/[^\p{L}\p{N}': ]/gu, ' ').replace(/\s+/g, ' ').trim();
 const WHEN = `(${Object.keys(es.days).join('|')})(?: (?:at )?(\\d{1,2})(?::(\\d\\d))? (am|pm)| (?:in the )?(morning|afternoon|evening))?`;
-const SHARE = 'no (?:i would rather not|i do not want to) share that';
+const SHARE = 'no (?:i would rather not|i do not want to|i will not) share that';
 const REPLIES: [RegExp, Reply][] = [
   [new RegExp(`^${SHARE} is there another way to verify me$`), 'verify'], [new RegExp(`^${SHARE}$`), 'share'], [/^no that does not work do you have another time$/, 'other'], [/^no that does not work(?: for me)?$/, 'no'], [/^do you have (?:a later appointment|anything later)$/, 'later'],
   [/^yes please book (?:that|it)(?: for me)?$/, 'book'], [/^yes that is fine$/, 'fine'], [/^no i do not agree to that$/, 'disagree'], [/^(?:please repeat the question|(?:can|could) you repeat the question(?: please)?)$/, 'question'], [/^sorry could you say that again please$/, 'again'], [/^sorry could you repeat the day and time please$/, 'daytime'],
@@ -89,7 +89,7 @@ export function byHand(lang: string, text: string, p: Plan, about = false): stri
   if ((w = at('(?:no |sorry )?i cannot (?:come|go|do it|do|make it|make)(?: on)? WHEN'))) return L.cannot(start, w, c);
   if ((w = at('(?:sorry )?i am busy(?: on)? WHEN'))) return L.busy(start === 'sorry', w, c);
   const name = text.match(/^The name is (.+)\.$/); if (name) return L.name(name[1]!);
-  const move = t.match(/^please (?:move|change) my dentist appointment (?:to )?next week(?: to)? any (afternoon|evening)(?: is fine| works)?$/) ?? t.match(/^\S+ would like to move (?:a|the|her|his|their) dentist appointment to next week any (afternoon|evening)$/);
-  if (move) return L.move(move[1] === 'evening', /^please/.test(t) && !about ? null : c.first);
+  const move = t.match(/^(?:please|i need to|i want to|i would like to) (?:move|change) my dentist appointment (?:to )?next week(?: to| in)? (?:any|the) (afternoon|evening)(?: is fine| works)?$/) ?? t.match(/^\S+ would like to move (?:a|the|her|his|their) dentist appointment to next week any (afternoon|evening)$/);
+  if (move) return L.move(move[1] === 'evening', / my dentist /.test(t) && !about ? null : c.first);
   const r = REPLIES.find(([re]) => re.test(t)); return r ? L.reply(c)[r[1]] : null;
 }

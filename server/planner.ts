@@ -127,6 +127,15 @@ export async function decide(heard: string, plan: Plan, transcript: string[], sp
   return fallback;
 }
 
+const SMALL = new Set('a an and any are as at be been by can could for from had has have her him his i in is it its like me my need needs of on or our please she he so that the their them they this to us want wants was we will with would'.split(' '));
+const ASKING = new Set('ask asks asking request requests requested move moves moving change changes changing reschedule rescheduled rescheduling wish wishes'.split(' '));
+const stem = (w: string) => w.replace(/(?:ies|y)$/, 'i').replace(/(?:'s|’s)$/, '').replace(/(?:ing|ed|es|s|e)$/, '');
+const content = (s: string) => new Set(s.toLowerCase().replace(/[’]/g, "'").replace(/\b(i|we|they|you)'(?:m|ve|d|re|ll)\b/g, '$1').match(/[\p{L}\p{N}'’]+/gu)?.filter(w => !SMALL.has(w) && !ASKING.has(w)).map(stem) ?? []);
+/** A rewrite may only change the grammar. If a word that matters is lost or added, the caller's own words are used. */
+export function sameRequest(request: string, goal: string, name: string): boolean {
+  const a = content(request), b = content(goal), who = content(name);
+  return [...a].every(w => b.has(w) || who.has(w)) && [...b].every(w => a.has(w) || who.has(w));
+}
 /** Turns the signed request into one sentence about the caller, plus questions to settle first. */
 export async function brief(request: string, name: string, ask: Ask | null): Promise<{ goal: string; questions: string[]; from: 'model' | 'request' }> {
   const plain = { goal: `The message from ${name.split(' ')[0]} is: “${request.trim().replace(/[.?!]*$/, '')}.”`, questions: ['Which days or times do not work?'], from: 'request' as const };
@@ -136,6 +145,7 @@ export async function brief(request: string, name: string, ask: Ask | null): Pro
       `Rewrite a caller's request for a phone assistant to read out. Reply with JSON: {"goal": one polite sentence about ${name} in the third person without pronouns, "questions": up to 3 short questions the business will probably ask that the request leaves open}. Do not add, change or guess any detail. Do not ask for a date of birth or payment details.`, request));
     const known = facts(`x ${request} ${name}`), said = facts(`x ${b.goal}`);
     if ([...facts(b.goal)].some(f => !known.has(f)) || [...facts(request)].some(f => !said.has(f))) return plain;
+    if (!sameRequest(request, b.goal, name)) return plain;
     return { ...b, goal: b.goal.trim().replace(/[^.?!”"]$/, '$&.'), questions: b.questions.filter(q => !privateItem(q)), from: 'model' };
   } catch { return plain; }
 }

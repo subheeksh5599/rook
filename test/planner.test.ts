@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { brief, decide, menuKey, rules } from '../server/planner.ts';
+import { brief, decide, menuKey, rules, sameRequest } from '../server/planner.ts';
 import { mismatch } from '../server/facts.ts';
 import { MENU } from '../server/call.ts';
 import { plan } from './plan.ts';
@@ -69,4 +69,10 @@ test('"your confirmation number and the 4719" is still a confirmation, because F
 });
 test('the menu is understood however its pauses are written down', () => {
   for (const p of [',', ';', '.', ':', ' -', '']) { const m = `Thank you for calling Maple Street Dental. This is a practice line for appointments${p === ' -' ? '' : p} press 1. For billing${p === ' -' ? '' : p} press 2.`; assert.equal(menuKey(m, plan.goal), '1', m); assert.equal(menuKey(m, 'Ask about billing'), '2', m); }
+});
+test('a rewritten request must keep every word that matters and add none', () => {
+  const ask = 'I had to move my dentist appointment to next week in the afternoon.', ok = (g: string, r = ask) => sameRequest(r, g, 'Maya Lee');
+  assert.ok(ok('Maya Lee would like to move a dentist appointment to next week in the afternoon.'));
+  assert.ok(!ok('Maya Lee appreciates the assistance with rescheduling the appointment.')); assert.ok(!ok('Maya Lee would like to move an appointment to next week.')); assert.ok(!ok('Maya Lee urgently needs to move a dentist appointment to next week in the afternoon.'));
+  assert.ok(!ok('Maya Lee would like to cancel the gym membership.', 'Please do not cancel my gym membership.'));
 });
