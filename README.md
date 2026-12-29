@@ -6,6 +6,7 @@
 
 ### Phone calls in ASL. You decide, Rook does the waiting.
 
+[![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/WlohVA4LUWs)
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-in%20progress-orange)
 [![Tests](https://img.shields.io/badge/tests-71%20passing-brightgreen)](#tests)
@@ -13,7 +14,9 @@
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[**Try it now**](https://rook.187.127.137.136.sslip.io/try/) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+[**Watch the demo**](https://youtu.be/WlohVA4LUWs) · [**Try it now**](https://rook.187.127.137.136.sslip.io/try/) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+
+<a href="https://youtu.be/WlohVA4LUWs"><img src="docs/media/demo.jpg" width="900" alt="Play the demo video. Rook during a call: the caller has switched to Sign language, and a computer-generated avatar signs the question about her date of birth."></a>
 
 <a href="https://rook-asl.vercel.app"><img src="docs/media/landing.webp" width="900" alt="The Rook website. The word Rook has eyes for its two Os. A phone shows a computer-generated avatar signing: Please move my dentist appointment to next week, any afternoon."></a>
 
