@@ -121,14 +121,28 @@ For English calls, Sign-Speak handles the voice. An outside speech service reads
 
 ## Calling an ordinary phone
 
-The other person needs no app and no link. They pick up and talk.
+**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** This is built and rehearsed, but it has not rung a real phone yet, and it is switched off on the live site.
 
 1. You choose **Ring their phone**, then enter the number and a passcode.
-2. Rook prepares its opening words before it dials, so nobody picks up to silence.
-3. They hear Rook speak and answer out loud. You see their words as captions or as ASL from the avatar.
-4. You sign, tap or type. A signed answer is shown to you first, and Rook speaks it once you confirm.
+2. Rook prepares its opening words, then asks Vonage, an internet phone company, to ring the number.
+3. They pick up and hear Rook say that it is an AI assistant calling for you.
+4. They talk normally. Vonage sends their voice to Rook, and Sign-Speak turns it into text.
+5. You read the text, or switch to **Sign language** and an avatar signs it.
+6. You sign your answer to your camera. IRIS 5 turns it into English, and you tap **Say it**. You can also tap or type an answer.
+7. Rook says your answer out loud on their phone.
 
-Rook only rings numbers on the server's approved list, and stops at a daily limit.
+They need no app, no link and no internet. You need internet and a camera.
+
+| Part | Status |
+|---|---|
+| Whole call between two browsers | Works on the live site |
+| Whole phone call, with a script standing in for Vonage and the other person | Works |
+| Ringing a real phone | Not tried yet |
+| The sign language switch on a phone call | Same screen as browser calls, not tested on a phone call |
+| Spanish or French on a phone | Not built. Phone calls are in English only |
+| Someone ringing your own number | Not built. Call backs work in the browser demo only |
+
+Rook only rings numbers on the server's approved list, and stops at a daily limit. To turn phone calls on, see [the settings](#turn-on-phone-calls).
 
 **What we tested on 29 December 2026:** one full call over the internet, using recorded replies at phone sound quality and an avatar video as the camera.
 
