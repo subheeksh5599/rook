@@ -22,7 +22,7 @@ In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in abo
 
 <div align="center">
 
-[![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/WlohVA4LUWs)
+[![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/36kyhnfiSgo)
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-working%20prototype-brightgreen)
 [![Tests](https://img.shields.io/badge/tests-75%20passing-brightgreen)](#tests)
@@ -30,9 +30,9 @@ In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in abo
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[**Watch the demo**](https://youtu.be/WlohVA4LUWs) · [**Try it now**](https://rook-asl.vercel.app/try) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+[**Watch the demo**](https://youtu.be/36kyhnfiSgo) · [**Try it now**](https://rook-asl.vercel.app/try) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
 
-<a href="https://youtu.be/WlohVA4LUWs"><img src="docs/media/demo.jpg" width="900" alt="Play the demo video. Rook during a call: the caller has switched to Sign language, and a computer-generated avatar signs the question about her date of birth."></a>
+<a href="https://youtu.be/36kyhnfiSgo"><img src="docs/media/demo.jpg" width="900" alt="Play the demo video. Rook during a call: the caller has switched to Sign language, and a computer-generated avatar signs the question about her date of birth."></a>
 
 <a href="https://rook-asl.vercel.app"><img src="docs/media/landing.webp" width="900" alt="The Rook website. The word Rook has eyes for its two Os. A phone shows a computer-generated avatar signing: Please move my dentist appointment to next week, any afternoon."></a>
 
