@@ -8,7 +8,7 @@
 
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-in%20progress-orange)
-[![Tests](https://img.shields.io/badge/tests-62%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-65%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -109,7 +109,9 @@ You always sign in ASL. The other person can speak Spanish or French in their br
 
 **A changed detail doesn't get spoken quietly.** Rook compares days, times, numbers and "not" before and after translation. If something changed, it warns you and waits for you to decide.
 
-Rook's own opening lines are written by hand in each language, because machine translation turned "I'm calling for Maya" into "I'm calling Maya".
+Rook's own lines are written by hand in each language, because machine translation turned "I'm calling for Maya" into "I'm calling Maya".
+
+In Spanish, the usual replies are written by hand too. Rook uses "usted" with offices and "tú" with people you know, and you can choose whether it speaks of you as a woman or a man. The voice is Latin American where the browser has one.
 
 In our Spanish calls, the dentist's question reached Maya's screen about 2.3 seconds after they stopped talking.
 
@@ -229,6 +231,7 @@ sequenceDiagram
 - In browser calls, the first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
 - IRIS misread some of our avatar clips, including a wrong day. We don't yet know how well it reads real signers in Rook.
 - Spanish and French work in the browser only, not on phone lines yet. No native speaker has checked the wording.
+- In Spanish, a less common reply is machine translated. Rook asks for polite wording, but a casual word can still slip through.
 - For those languages, the browser may send the other person's voice to its maker's speech service. Their page says so before they answer.
 - Someone answering in a browser should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
@@ -265,7 +268,7 @@ You need an account with the phone service and an address where the internet can
 
 ## Tests
 
-`npm test` runs 62 tests without using API credit.
+`npm test` runs 65 tests without using API credit.
 
 | Suite | Tests | What it covers |
 |---|---|---|
@@ -273,7 +276,7 @@ You need an account with the phone service and an address where the internet can
 | [planner.test.ts](test/planner.test.ts) | 14 | Sorting offers, private questions, prices and small talk |
 | [gate.test.ts](test/gate.test.ts) | 8 | What Rook may and may not say |
 | [phone.test.ts](test/phone.test.ts) | 6 | Ringing, picking up, sound both ways, no answer and hanging up |
-| [tongue.test.ts](test/tongue.test.ts) | 6 | Spanish calls, changed details and failed translations |
+| [tongue.test.ts](test/tongue.test.ts) | 9 | Spanish calls, polite and casual wording, changed details and failed translations |
 
 ## Project layout
 
