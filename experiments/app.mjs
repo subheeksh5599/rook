@@ -1,5 +1,5 @@
 // Uses the app like a visitor would: opens /try/, plays the other person by tapping lines, and answers for Maya.
-// Everything is live. Usage: node experiments/app.mjs <mum|dentist> <folder for screenshots> [width] [base url]
+// Everything is live. Usage: node experiments/app.mjs <mum|dentist|dentista> <folder for screenshots> [width] [base url]
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from '../server/http.ts';
@@ -24,6 +24,10 @@ try {
     await tap(them, 'Hi love! How are you?'); await heard(/how are you/i); await shot('question'); await maya("I am fine. How are you?", /good|fine|well|great/i);
     await tap(them, 'Are you coming for dinner on Sunday at 6?'); await heard(/sunday/i); await shot('sunday'); await maya('Yes, I will come on Sunday.', /yes.*(come|sunday|there)/i, /^Yes/);
     await tap(them, 'Okay, see you soon. Bye!'); await page.waitForTimeout(1500); await tap(them, 'Hang up');
+  } else if (kind === 'dentista') {
+    await tap(them, 'Claro.'); await heard(/date of birth/i); await shot('private'); await maya('No, I do not want to share that.', /(not|n't).*share/i, /^No/); await page.waitForTimeout(3000);
+    await tap(them, 'Tenemos el martes'); await heard(/tuesday/i); await shot('time'); await maya('Yes, I can come on Tuesday afternoon.', /yes.*tuesday/i, /^Yes/); await page.waitForTimeout(3000); await show(them); await shot('them');
+    await tap(them, 'Perfecto'); await me.getByText('4719', { exact: true }).waitFor({ timeout: 20000 }); at('done, 4719');
   } else {
     await tap(them, 'Sure. Can I have her date of birth, please?'); await heard(/date of birth/i); await shot('private'); await maya('No, I do not want to share that.', /(not|n't).*share/i, /^No/);
     await tap(them, 'We have Tuesday at 3 PM. Would that work?'); await heard(/tuesday/i); await shot('time'); await maya('Yes, I can come on Tuesday afternoon.', /yes.*tuesday/i, /^Yes/);
