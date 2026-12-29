@@ -1,5 +1,6 @@
 // Lets the other person speak their own language. The caller's side stays in ASL and English.
 import { facts } from './facts.ts';
+import { agree, byHand } from './spanish.ts';
 import type { FixedId, Plan } from './gate.ts';
 
 export type Translate = (text: string, from: string, to: string) => Promise<string>;
@@ -48,14 +49,24 @@ export function changed(before: string, after: string): string | null {
 }
 
 export class Tongue {
-  readonly lang: string; private translate: Translate; private outs = new Map<string, Promise<Said>>(); private left = 300;
+  readonly lang: string; plan: Plan | null = null; private translate: Translate; private outs = new Map<string, Promise<Said>>(); private left = 300;
   constructor(lang: string, translate: Translate) { this.lang = lang; this.translate = translate; }
   private async go(text: string, from: string, to: string) { if (this.left-- <= 0) throw new Error('too many translations in one call'); return (await this.translate(text, from, to)).trim(); }
 
+  /** The translator has no setting for polite speech, but a formal greeting makes it use "usted". The greeting is cut off again. */
+  private async polite(text: string): Promise<string> {
+    const parts = text.match(/[^.?!]+[.?!]*["”»]?\s*/g) ?? [text];
+    return (await Promise.all(parts.map(async s => {
+      if (!/\b(you|your|please)\b/i.test(s)) return this.go(s.trim(), 'en', this.lang);
+      const m = (await this.go(`Dear Sir or Madam, ${s.trim()}`, 'en', this.lang)).match(/^Estimad[oa]s? señor(?:es)? (?:o|y) señoras?[,:]\s*(.+)$/is);
+      return m ? m[1]!.replace(/^([¿¡]?)(\p{L})/u, (_x, q: string, l: string) => q + l.toUpperCase()) : this.go(s.trim(), 'en', this.lang);
+    }))).join(' ');
+  }
+
   /** English to their language, then back again to see whether anything changed. Made ahead of time where possible. */
   out(text: string): Promise<Said> {
-    let p = this.outs.get(text);
-    if (!p) { p = (async () => { const t = await this.go(text, 'en', this.lang), back = await this.go(t, this.lang, 'en'); if (!t) throw new Error('empty translation'); return { text: t, back: clock(back), warning: changed(text, back) }; })(); p.catch(() => this.outs.delete(text)); this.outs.set(text, p); }
+    const plan = this.lang === 'es' ? this.plan : null, key = `${plan?.talk ?? ''}|${plan?.gender ?? ''}|${text}`; let p = this.outs.get(key);
+    if (!p) { p = (async () => { const t = (plan && byHand(text, plan)) ?? agree(await (plan && !plan.talk ? this.polite(text) : this.go(text, 'en', this.lang)), plan?.gender), back = await this.go(t, this.lang, 'en'); if (!t) throw new Error('empty translation'); return { text: t, back: clock(back), warning: changed(text, back) }; })(); p.catch(() => this.outs.delete(key)); this.outs.set(key, p); }
     return p;
   }
   async fixed(id: FixedId, plan: Plan): Promise<string> { return FIXED[this.lang]![id](plan, id === 'open' ? (await this.out(plan.goal)).text : ''); }

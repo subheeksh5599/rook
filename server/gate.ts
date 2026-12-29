@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { COMMITS, facts, privateItem } from './facts.ts';
 
 export type Shared = { label: string; value: string };
-export type Plan = { name: string; sayDeaf: boolean; goal: string; notes: string; shared: Shared[]; talk?: boolean };
+export type Plan = { name: string; sayDeaf: boolean; goal: string; notes: string; shared: Shared[]; talk?: boolean; gender?: 'f' | 'm' };
 
 export type Approval = { id: string; text: string; via: 'sign' | 'tap' | 'type'; question: string | null; at: number; usedAt: number | null };
 export type Line =

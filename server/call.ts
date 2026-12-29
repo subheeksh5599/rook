@@ -50,7 +50,7 @@ export class Call {
   private tongue: Tongue | null; private spoken: Promise<void> = Promise.resolve(); private seen: string | null = null;
 
   constructor(plan: Plan, opts: { voice: Voice; ask: Ask | null; emit: (to: Role, msg: Out) => void; withMenu: boolean; transcribe?: Read; read?: Read | null; timing?: Partial<Timing>; tongue?: Tongue | null }) {
-    this.tongue = opts.tongue ?? null;
+    this.tongue = opts.tongue ?? null; if (this.tongue) this.tongue.plan = plan;
     this.transcribe = opts.transcribe; this.read = opts.read ?? null;
     this.gate = new Gate(plan); this.voice = opts.voice; this.ask = opts.ask; this.emit = opts.emit; this.withMenu = opts.withMenu; this.t = { ...TIMING, ...opts.timing };
   }
@@ -64,7 +64,7 @@ export class Call {
 
   // ---- caller ----
   /** The plan can change until the call starts. The caller sees the exact opening words. */
-  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); this.after('opening', 500, () => { if (this.tongue) this.translateOpening(this.tongue); else this.openingAudio(); }); }
+  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; if (this.tongue) this.tongue.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); this.after('opening', 500, () => { if (this.tongue) this.translateOpening(this.tongue); else this.openingAudio(); }); }
   private translateOpening(t: Tongue) {
     const goal = this.gate.plan.goal;
     Promise.all([t.fixed('open', this.gate.plan), t.out(goal)]).then(([theirs, s]) => { if (goal === this.gate.plan.goal) this.emit('caller', { type: 'plan', opening: this.opening(), theirs, back: s.back, warning: s.warning }); })

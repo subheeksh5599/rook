@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Call, type Out } from '../server/call.ts';
+import { agree, byHand } from '../server/spanish.ts';
 import { changed, clock, LANGS, Tongue } from '../server/tongue.ts';
 import { plan } from './plan.ts';
 
 const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
-const PAIRS: [string, string][] = [['Tenemos el martes a las 3 de la tarde le viene bien', 'We have Tuesday at 3 in the afternoon. Is it good for you?'], ['Sí, el martes a las 3 de la tarde me va bien.', 'Yes, Tuesday 3 PM works for me.'], ['No puedo ir el lunes.', "I can't do Monday."]];
+const PAIRS: [string, string][] = [['Tenemos el martes a las 3 de la tarde le viene bien', 'We have Tuesday at 3 in the afternoon. Is it good for you?'], ['Sí, el martes a las 3 de la tarde me viene bien.', 'Yes, Tuesday 3 PM works for me.'], ['No puedo ir el lunes.', "I can't do Monday."]];
 const good = async (t: string, from: string) => (from === 'en' ? PAIRS.find(p => p[1] === t)?.[0] : PAIRS.find(p => p[0] === t)?.[1]) ?? t;
 function setup(translate: (t: string, from: string, to: string) => Promise<string> = good) {
   const caller: Out[] = [], clinic: Out[] = [];
@@ -35,4 +36,18 @@ test('lost numbers and a lost "not" are caught, and the same time said another w
 });
 test('every language says it is an AI and that the call is transcribed and translated', async () => {
   for (const l of LANGS) for (const talk of [true, false]) for (const id of ['open', 'inbound'] as const) { const s = await new Tongue(l, async t => t).fixed(id, { ...plan, talk }); assert.match(s, /inteligencia artificial|intelligence artificielle/); assert.match(s, /[Tt]ranscribo y traduzco|transcris et traduis/); assert.ok(s.includes('Maya')); }
+});
+test('with a dentist Rook says usted, with Mum it says tú, and she is never made a man', () => {
+  const office = { ...plan, gender: 'f' as const }, mum = { ...office, talk: true };
+  assert.equal(byHand('Yes, please book that for me.', office), 'Sí, resérvela, por favor.'); assert.equal(byHand('Yes, please book that for me.', mum), 'Sí, resérvala, por favor.');
+  assert.equal(byHand('Thank you for your help. Goodbye.', office), 'Gracias por su ayuda. Adiós.'); assert.equal(byHand('Sorry, I am busy on Sunday.', mum), 'Lo siento, estoy ocupada el domingo.');
+  assert.equal(byHand('Sorry, I am busy on Sunday.', plan), 'Lo siento, el domingo no puedo.'); assert.equal(agree('Estoy muy cansado y soy alérgico. Estoy trabajando.', 'f'), 'Estoy muy cansada y soy alérgica. Estoy trabajando.'); assert.equal(agree('Estoy cansado.'), 'Estoy cansado.');
+});
+test('times are said the way people say them', () => {
+  assert.equal(byHand('Yes, Tuesday 3 PM works for me.', plan), 'Sí, el martes a las 3 de la tarde me viene bien.'); assert.equal(byHand('Wednesday 1 PM works.', plan), 'El miércoles a la 1 de la tarde me viene bien.');
+  assert.equal(byHand('Yes, Friday 10:30 AM works for me.', plan), 'Sí, el viernes a las 10:30 de la mañana me viene bien.'); assert.equal(byHand("I can't come on Monday.", plan), 'El lunes no puedo.'); assert.equal(byHand('Yes, June 4 works for me.', plan), null);
+});
+test('a line nobody wrote by hand is still translated politely, without the greeting', async () => {
+  const asked: string[] = [], t = new Tongue('es', async (s, from) => { asked.push(s); return from === 'es' ? 'Can you send me an email?' : 'Estimado señor o señora, ¿puede enviarme un correo?'; }); t.plan = plan;
+  assert.equal((await t.out('Can you send me an email?')).text, '¿Puede enviarme un correo?'); assert.match(asked[0]!, /^Dear Sir or Madam/);
 });

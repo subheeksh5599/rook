@@ -13,7 +13,7 @@ import { openSession, SignSpeakError, transcriber, translator, voice as makeVoic
 import { LANGS, Tongue, type Translate } from './tongue.ts';
 
 const text = (n: number) => z.string().trim().min(1).max(n);
-const PlanIn = z.object({ name: text(60), sayDeaf: z.boolean().default(true), goal: text(300), talk: z.boolean().default(false), notes: z.string().trim().max(500).default(''), shared: z.array(z.object({ label: text(40), value: text(120) })).max(8).default([]) });
+const PlanIn = z.object({ name: text(60), sayDeaf: z.boolean().default(true), goal: text(300), talk: z.boolean().default(false), gender: z.enum(['f', 'm']).optional(), notes: z.string().trim().max(500).default(''), shared: z.array(z.object({ label: text(40), value: text(120) })).max(8).default([]) });
 const NewCall = z.object({ plan: PlanIn, menu: z.boolean().default(true), lang: z.enum(LANGS).optional(), phone: z.object({ number: text(24), code: text(60) }).optional() });
 const BriefIn = z.object({ request: text(400), name: text(60) });
 const CallerMsg = z.discriminatedUnion('type', [
