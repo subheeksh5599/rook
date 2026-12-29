@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+RUNBOOK.md
+RESEARCH.md
+SUBMISSION.md
+node_modules/
+dist/
+.next/
+*.log
+.DS_Store
+recordings/
