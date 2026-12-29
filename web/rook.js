@@ -1,9 +1,9 @@
 // Browser side of a Rook call. The app imports CallerSide; the clinic page imports ClinicSide.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/** Chrome sends blurry video for the first seconds of a connection. This asks it to start at a quality IRIS can read. It can still go lower, so a weak network is not flooded. Other browsers ignore it. */
+/** Chrome sends blurry video for the first seconds of a connection. This asks it to start at a quality IRIS can read. The minimum matters too: without it, quality falls between signs and IRIS misreads the next one. Other browsers ignore it. */
 const sharpFromStart = sdp => sdp.split(/(?=^m=)/m).map(part => {
   if (!part.startsWith('m=video')) return part;
-  const extra = 'x-google-start-bitrate=2500';
+  const extra = 'x-google-start-bitrate=2500;x-google-min-bitrate=800';
   for (const [line, id] of part.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000\r?\n/gmi)) {
     const fmtp = new RegExp(`^(a=fmtp:${id} [^\\r\\n]*)`, 'm');
     part = fmtp.test(part) ? part.replace(fmtp, `$1;${extra}`) : part.replace(line, `${line}a=fmtp:${id} ${extra}\r\n`);
