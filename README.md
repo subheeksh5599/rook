@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/media/logo.svg" width="150" alt="Rook's logo: a smiling red chess tower holding a phone">
+
 # ROOK
 
 ### Phone calls in ASL. You decide, Rook does the waiting.
@@ -12,6 +14,8 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+
+<a href="https://rook-asl.vercel.app"><img src="docs/media/landing.webp" width="900" alt="The Rook website. The word Rook has eyes for its two Os. A phone shows a computer-generated avatar signing: Please move my dentist appointment to next week, any afternoon."></a>
 
 </div>
 
