@@ -1,6 +1,6 @@
 // One whole phone call, recorded: both voices and the caller's screen.
 //   node experiments/phone.mjs <camera.mjpeg>                 rehearsal. This file stands in for the phone service, at phone quality and real speed. Free.
-//   node experiments/phone.mjs <camera.mjpeg> --ring <number> rings a real phone, once. A lock file stops a second call.
+//   node experiments/phone.mjs <camera.mjpeg> --ring [number] rings a real phone, once. Without a number it uses PHONE_ALLOWED. A lock file stops a second call.
 // Needs Chrome, cloudflared, ffmpeg and, for a rehearsal, the dentist's lines in experiments/out/lines.
 import { spawn, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
@@ -15,7 +15,7 @@ import { createServer } from '../server/http.ts';
 import { digits } from '../server/phone.ts';
 import { wav } from '../server/reader.ts';
 process.loadEnvFile('.env');
-const cam = process.argv[2], real = process.argv[3] === '--ring', number = real ? digits(process.argv[4] ?? '') : '15550100', OUT = `experiments/out/${real ? 'real' : 'rehearsal'}`, LOCK = 'experiments/out/real-call-made';
+const cam = process.argv[2], real = process.argv[3] === '--ring', number = real ? digits(process.argv[4] ?? process.env.PHONE_ALLOWED ?? '') : '15550100', OUT = `experiments/out/${real ? 'real' : 'rehearsal'}`, LOCK = 'experiments/out/real-call-made';
 if (!cam || (real && number.length < 10)) throw new Error('Give a camera file, and a full number with country code after --ring.');
 if (real && existsSync(LOCK)) throw new Error('The one real call was already made. Delete experiments/out/real-call-made to allow another.');
 await mkdir(OUT, { recursive: true });
@@ -26,6 +26,8 @@ const lookup = (_h, o, cb) => (o?.all ? cb(null, [{ address: ip, family: 4 }]) :
 const reach = path => new Promise(r => { const q = https.get(`${url}${path}`, { lookup, timeout: 5000 }, a => { a.resume(); r(a.statusCode); }); q.on('error', () => r(0)); q.on('timeout', () => { q.destroy(); r(0); }); });
 /** Free addresses sometimes never come up, so each one is tried from outside before it is used. */
 async function goPublic() {
+  // LINE_HOST and LINE_SSH use your own server as the public address, through an SSH tunnel. It is steadier than a free address.
+  if (process.env.LINE_HOST) { url = `https://${process.env.LINE_HOST}`; tunnel = spawn('ssh', ['-N', '-o', 'BatchMode=yes', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=15', '-R', `127.0.0.1:8851:localhost:${port}`, process.env.LINE_SSH]); ip = (await until(() => dns.resolve4(new URL(url).hostname).catch(() => null), 'the address', 20000))[0]; await until(async () => (await reach('/')) === 200, 'the address to answer', 60000); return at('public address works'); }
   for (let n = 1; n <= 4; n++) {
     let log = ''; tunnel = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://localhost:${port}`]); tunnel.stderr.on('data', d => { log += d; });
     try {
@@ -60,6 +62,7 @@ const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, de
 await mkdir(`${OUT}/frames`, { recursive: true }); for (const f of readdirSync(`${OUT}/frames`)) rmSync(`${OUT}/frames/${f}`); const frames = [], cdp = await ctx.newCDPSession(p);
 cdp.on('Page.screencastFrame', f => { const name = `${String(frames.length).padStart(6, '0')}.jpg`; writeFileSync(`${OUT}/frames/${name}`, Buffer.from(f.data, 'base64')); frames.push([f.metadata.timestamp * 1000, name]); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 860, maxHeight: 1864 });
+await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'input[type=tel] { -webkit-text-security: disc; }'; document.head.append(s); })); // the number never shows in the film
 p.on('pageerror', e => at(`PAGE ERROR ${e.message}`));
 const words = () => p.locator('.talk li').allInnerTexts(), q = p.locator('.ask .q').first(), over = () => p.getByRole('heading', { name: /Done!|Call ended|They need an answer|would not continue/ }).count();
 try {
@@ -78,7 +81,7 @@ try {
     const text = await q.innerText({ timeout: 300 }).catch(() => ''), id = `${text}|${(await words().catch(() => [])).length}`; if (!text || id === done) { await sleep(150); continue; }
     done = id; at(`question: ${text} (page ${await p.evaluate(() => `${document.documentElement.scrollHeight} of ${innerHeight}, scrolled ${scrollY}`)})`); await sleep(1800);
     if (/tuesday/i.test(text) && !signed) {
-      signed = true; await p.getByRole('button', { name: 'Sign it' }).click(); await p.locator('video.preview').waitFor(); await sleep(6800); await p.getByRole('button', { name: 'Done signing' }).click();
+      signed = true; await p.getByRole('button', { name: 'Sign it', exact: true }).click(); await p.locator('video.preview').waitFor(); await sleep(6800); await p.getByRole('button', { name: 'Done signing' }).click();
       const no = p.getByRole('button', { name: 'Not that' }); await no.waitFor({ timeout: 15000 }).catch(() => {});
       if (await no.count()) { const read = await q.innerText(); at(`IRIS read from the camera: ${read}`); await sleep(1500); if (/tuesday/i.test(read) && !(await p.locator('.ask .warn').count())) { await p.getByRole('button', { name: 'Say it' }).first().click(); done = ''; continue; } await no.click(); }
       at('signing was not usable, so tapping instead');
