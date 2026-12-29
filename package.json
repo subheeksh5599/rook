@@ -16,7 +16,7 @@
     "check:call": "node experiments/call.mjs",
     "check:app": "node experiments/app.mjs",
     "check:phone": "node experiments/phone.mjs",
-    "check:spanish": "node experiments/spanish.mjs"
+    "check:abroad": "node experiments/abroad.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4",
