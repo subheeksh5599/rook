@@ -53,6 +53,7 @@ Clinics, banks and landlords still rely on phone calls. AI can make them now, bu
 - [Limitations](#limitations)
 - [Run it](#run-it)
 - [Build plan](#build-plan)
+- [Where Rook could go](#where-rook-could-go)
 - [Documentation](#documentation)
 - [License](#license)
 
@@ -169,6 +170,22 @@ The server has no screens yet. `npm run check:call` plays a full practice call a
 ## Build plan
 
 The live conversation comes first, then the approval gate, then menus and hold. Steps and pass marks are in [docs/BUILD.md](docs/BUILD.md).
+
+## Where Rook could go
+
+None of this is built. Rook works in ASL and English today.
+
+| Idea | What it would open up | What it needs |
+|---|---|---|
+| **Sign in ASL, call someone who speaks Spanish** | Calls to businesses and family who don't speak English | Spanish speech in and out, and a second check of every day, time, number and name after translation |
+| **Captions and call summaries in more languages** | Deaf people who sign ASL but read another language at home | Translated screens, with the exact English line shown beside each approval |
+| **More sign languages** | Deaf people who sign BSL, LSF, ISL and others | Models that read full sentences in each language, and fluent Deaf signers to test them |
+
+**What we have checked:** in a small test, Sign-Speak's text translation kept the meaning of 5 out of 5 call lines between English and Spanish, at about 1.2 seconds each.
+
+**Why sign languages come last:** each one is its own language, not a version of ASL. Sign-Speak's models read and sign only ASL today. A wrong "yes" or a wrong day could book the wrong appointment, so we would add a sign language only after its own signers have tested it.
+
+The approval rule would stay the same in every language: nothing private or new is said until you approve it.
 
 ## Documentation
 
