@@ -7,7 +7,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { z, ZodError } from 'zod';
 import { Call, type Out, type Role, type Timing } from './call.ts';
 import { brief, model, type Ask } from './planner.ts';
-import { digits, Leg, phoneConfig, PhoneError, toPcm } from './phone.ts';
+import { digits, Leg, phoneConfig, PhoneError, toPcm, type Tap } from './phone.ts';
 import { reader, type Read } from './reader.ts';
 import { openSession, SignSpeakError, transcriber, translator, voice as makeVoice, type Voice } from './signspeak.ts';
 import { LANGS, Tongue, type Translate } from './tongue.ts';
@@ -34,7 +34,7 @@ const EMERGENCY = /\b(911|999|112|emergency|ambulance)\b/i, NO_EMERGENCY = 'Rook
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
-export type Options = { key: string; env: Record<string, string | undefined>; version: string; voice?: Voice; ask?: Ask | null; timing?: Partial<Timing>; session?: typeof openSession; transcribe?: Read; read?: Read | null; phoneFetch?: typeof fetch; translate?: Translate };
+export type Options = { key: string; env: Record<string, string | undefined>; version: string; voice?: Voice; ask?: Ask | null; timing?: Partial<Timing>; session?: typeof openSession; transcribe?: Read; read?: Read | null; phoneFetch?: typeof fetch; translate?: Translate; tap?: Tap; phoneSeconds?: number };
 
 export function createServer(o: Options): http.Server {
   const voice = o.voice ?? makeVoice(o.key), ask = o.ask === undefined ? model(o.env) : o.ask, session = o.session ?? openSession, transcribe = o.transcribe ?? transcriber(o.key), translate = o.translate ?? translator(o.key), read = o.read === undefined ? reader(o.env) : o.read;
@@ -165,7 +165,7 @@ export function createServer(o: Options): http.Server {
   /** The caller approved the plan, so the phone rings now. */
   function ring(c: Call) {
     const to = numbers.get(c.id); if (!to || !phone || legs.has(c.id) || c.state !== 'plan') return c.start();
-    const leg = new Leg(c, phone, pcmOf, b => carry(c, b), o.phoneFetch); legs.set(c.id, leg); rung++; c.start();
+    const leg = new Leg(c, phone, pcmOf, b => carry(c, b), o.phoneFetch, o.tap, o.phoneSeconds); legs.set(c.id, leg); rung++; c.start();
     // Ring only once the opening words are ready to play.
     pcmOf(c.openingAudio()).catch(() => null).then(() => leg.dial(to)).catch(e => { console.error('phone', c.id, e instanceof Error ? e.message : e); leg.fail(e instanceof PhoneError ? e.message : 'The phone service did not answer.'); });
   }

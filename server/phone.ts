@@ -50,19 +50,23 @@ export class Ear {
   stop() { if (this.talking) { this.talking = false; this.loud = 0; this.on(false); } }
 }
 
+/** Hears both sides of the line. Only the recording script uses it. */
+export type Tap = (from: 'them' | 'rook' | 'stop', pcm: Buffer) => void;
+
 export class Leg {
+  private maxSeconds: number;
   readonly token = randomBytes(24).toString('base64url');
-  private ws: WebSocket | null = null; private uuid: string | null = null; private over = false; private playing = 0; private line: Promise<void> = Promise.resolve(); private turn = 0;
+  private ws: WebSocket | null = null; private uuid: string | null = null; private over = false; private tap?: Tap; private playing = 0; private line: Promise<void> = Promise.resolve(); private turn = 0;
   private c: Call; private cfg: PhoneConfig; private audio: (id: string) => Promise<Buffer>; private pcm: (b: Buffer) => void; private http: typeof fetch; private ear: Ear;
-  constructor(c: Call, cfg: PhoneConfig, audio: (id: string) => Promise<Buffer>, pcm: (b: Buffer) => void, http: typeof fetch = fetch) {
-    this.c = c; this.cfg = cfg; this.audio = audio; this.pcm = pcm; this.http = http; this.ear = new Ear(on => c.speech(on), b => this.pcm(b));
+  constructor(c: Call, cfg: PhoneConfig, audio: (id: string) => Promise<Buffer>, pcm: (b: Buffer) => void, http: typeof fetch = fetch, tap?: Tap, maxSeconds = 900) {
+    this.tap = tap; this.maxSeconds = maxSeconds; this.c = c; this.cfg = cfg; this.audio = audio; this.pcm = pcm; this.http = http; this.ear = new Ear(on => c.speech(on), b => this.pcm(b));
   }
   private api(path: string, method: string, body: unknown) { return this.http(`https://api.nexmo.com/v1/calls${path}`, { method, signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${jwt(this.cfg.appId, this.cfg.key)}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
 
   async dial(to: string) {
     if (this.over) return;
     const events = [`${this.cfg.url}/api/phone/${this.token}`];
-    const r = await this.api('', 'POST', { to: [{ type: 'phone', number: to }], from: { type: 'phone', number: this.cfg.from }, event_url: events, ringing_timer: 45, length_timer: 900,
+    const r = await this.api('', 'POST', { to: [{ type: 'phone', number: to }], from: { type: 'phone', number: this.cfg.from }, event_url: events, ringing_timer: 45, length_timer: this.maxSeconds,
       ncco: [{ action: 'connect', eventUrl: events, endpoint: [{ type: 'websocket', uri: `${this.cfg.url.replace(/^http/, 'ws')}/phone/${this.token}`, 'content-type': 'audio/l16;rate=16000', headers: {} }] }] });
     const j = await r.json().catch(() => ({})) as { uuid?: string; title?: string; detail?: string; error_title?: string };
     if (!r.ok || !j.uuid) throw new PhoneError(`The phone service refused the call: ${j.detail ?? j.title ?? j.error_title ?? r.status}`);
@@ -79,7 +83,7 @@ export class Leg {
   join(ws: WebSocket) {
     if (this.ws || this.over) return ws.close(1000); this.ws = ws;
     ws.on('message', (d, binary) => {
-      if (binary) return this.ear.hear(d as Buffer, this.playing > 0);
+      if (binary) { this.tap?.('them', d as Buffer); return this.ear.hear(d as Buffer, this.playing > 0); }
       let m: { event?: string; payload?: { n?: number } }; try { m = JSON.parse(String(d)); } catch { return; }
       if (m.event === 'websocket:notify') this.playing = Math.max(0, this.playing - 1);
       if (m.event === 'websocket:cleared') this.playing = 0;
@@ -91,14 +95,14 @@ export class Leg {
   }
   /** Everything the call sends to the other side comes through here. */
   tell(m: Out) {
-    if (m.type === 'voice') { const n = this.turn; this.playing++; const sound = this.audio(String(m.audio).split('/').at(-1)!); sound.catch(() => {}); this.line = this.line.then(async () => { const b = await sound.catch(e => { console.error('phone sound', this.c.id, e instanceof Error ? e.message : e); return null; }); if (!this.ws || !b || n !== this.turn) { if (n === this.turn) this.playing = Math.max(0, this.playing - 1); return; } for (let i = 0; i < b.length; i += FRAME) { const f = b.subarray(i, i + FRAME); this.ws.send(f.length === FRAME ? f : Buffer.concat([f, Buffer.alloc(FRAME - f.length)])); } this.ws.send(JSON.stringify({ action: 'notify', payload: { n } })); }); }
+    if (m.type === 'voice') { const n = this.turn; this.playing++; const sound = this.audio(String(m.audio).split('/').at(-1)!); sound.catch(() => {}); this.line = this.line.then(async () => { const b = await sound.catch(e => { console.error('phone sound', this.c.id, e instanceof Error ? e.message : e); return null; }); if (!this.ws || !b || n !== this.turn) { if (n === this.turn) this.playing = Math.max(0, this.playing - 1); return; } this.tap?.('rook', b); for (let i = 0; i < b.length; i += FRAME) { const f = b.subarray(i, i + FRAME); this.ws.send(f.length === FRAME ? f : Buffer.concat([f, Buffer.alloc(FRAME - f.length)])); } this.ws.send(JSON.stringify({ action: 'notify', payload: { n } })); }); }
     if (m.type === 'voice.stop') this.hush();
     if (m.type === 'state' && ['done', 'refused', 'followup'].includes(String(m.state)) && !this.over) {
       this.over = true; if (!this.ws) return void this.drop();
       void this.line.then(() => { if (!this.playing) this.close(); }); setTimeout(() => this.close(), 12_000).unref(); // let the goodbye finish
     }
   }
-  private hush() { this.turn++; this.playing = 0; this.ws?.send(JSON.stringify({ action: 'clear' })); }
+  private hush() { this.tap?.('stop', Buffer.alloc(0)); this.turn++; this.playing = 0; this.ws?.send(JSON.stringify({ action: 'clear' })); }
   private close() { this.ws?.close(1000); this.ws = null; void this.drop(); }
   private async drop() { this.over = true; const id = this.uuid; if (!id) return; this.uuid = null; await this.api(`/${id}`, 'PUT', { action: 'hangup' }).catch(e => console.error('phone hangup', e instanceof Error ? e.message : e)); }
 }
