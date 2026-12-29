@@ -1,6 +1,6 @@
-# SignDial: the pitch
+# Rook: the pitch
 
-**Phone calls in ASL. You decide, SignDial does the waiting.**
+**Phone calls in ASL. You decide, Rook does the waiting.**
 
 > Status: design. This describes the product being built, not a finished one. See the [live status](../README.md#live-status).
 
@@ -14,15 +14,15 @@ Maya is a fictional caller.
 
 1. **She signs what she needs.** "Move my dentist appointment to next week, any afternoon."
 2. **She settles the likely questions first.** Backup dates, a price limit, and what may be shared. She approves the plan.
-3. **SignDial calls.** It works through the menu and waits on hold with her camera off. Her phone flashes and vibrates when a person answers.
-4. **She decides.** When the clinic asks something new, she sees the question in captions or sign, her choice. She signs or taps an answer, checks it, and SignDial says it.
+3. **Rook calls.** It works through the menu and waits on hold with her camera off. Her phone flashes and vibrates when a person answers.
+4. **She decides.** When the clinic asks something new, she sees the question in captions or sign, her choice. She signs or taps an answer, checks it, and Rook says it.
 5. **She keeps the record.** The result, the confirmation number and a transcript, with each decision linked to the clip or tap that approved it.
 
 **And when they call her back** with an earlier slot, she answers live in ASL. The clinic just uses its ordinary phone.
 
 ## What the clinic hears
 
-When SignDial calls:
+When Rook calls:
 
 > "Hi, I'm calling for Maya Lee, a Deaf patient of yours. She'd like to move her appointment. I'm her AI assistant, and she'll answer your questions herself in sign language, so there may be short pauses. I'm transcribing this call for her."
 
@@ -36,14 +36,14 @@ Saying she is Deaf is Maya's choice. The other wording is "She'll be answering t
 
 - Private details, payments and new commitments need her approval.
 - She checks names, numbers, dates, prices and "not" before they are spoken.
-- If she doesn't answer in time, SignDial says she'll follow up. It never guesses.
+- If she doesn't answer in time, Rook says she'll follow up. It never guesses.
 - A Stop button cuts off a wrong sentence.
 
 ## Questions people will ask
 
 **Why not video relay?** Relay is great for real conversations. But a two-minute errand shouldn't mean sitting with an interpreter through menus and hold music. And many countries still have no national video relay service at all.
 
-**What if they hang up?** Some might. SignDial opens with who it's calling for and why, says it's an AI assistant, and explains the pauses. It asks once more if they start to refuse. If they still refuse, Maya keeps a record of the call and can switch to relay.
+**What if they hang up?** Some might. Rook opens with who it's calling for and why, says it's an AI assistant, and explains the pauses. It asks once more if they start to refuse. If they still refuse, Maya keeps a record of the call and can switch to relay.
 
 **Does it work offline?** No. The Deaf caller needs internet. The other person only needs an ordinary phone.
 
@@ -51,14 +51,14 @@ Saying she is Deaf is Maya's choice. The other wording is "She'll be answering t
 
 ## The demo
 
-1. Maya signs her request. SignDial gets through the menu and hold.
-2. The clinic asks for her date of birth. Maya signs **no**, and SignDial politely declines.
+1. Maya signs her request. Rook gets through the menu and hold.
+2. The clinic asks for her date of birth. Maya signs **no**, and Rook politely declines.
 3. She approves Tuesday at 3.
 4. The clinic calls back: "Monday at 10 just opened up." Maya answers live in ASL.
 5. The viewer plays the clinic in a browser, with no phone, account or ASL needed.
 
 ## What's next
 
-We'd like to test SignDial with Deaf signers in places where ASL-based signing is used but phone access is limited, starting with Nigeria and Ghana. Recognition has not been tested on signing from either country.
+We'd like to test Rook with Deaf signers in places where ASL-based signing is used but phone access is limited, starting with Nigeria and Ghana. Recognition has not been tested on signing from either country.
 
-***AI can already make your calls. SignDial makes sure they're still yours.***
+***AI can already make your calls. Rook makes sure they're still yours.***

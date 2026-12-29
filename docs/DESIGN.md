@@ -32,7 +32,7 @@ Returned calls start at **Live**.
 
 ## The approval gate
 
-Every line SignDial speaks is one of three kinds:
+Every line Rook speaks is one of three kinds:
 
 | Kind | Example | Rule |
 |---|---|---|
@@ -50,7 +50,7 @@ Date of birth, payment details and account numbers always need approval during t
 
 | Step | Target |
 |---|---|
-| Clinic stops talking to SignDial saying something | Under 1 second |
+| Clinic stops talking to Rook saying something | Under 1 second |
 | Maya finishes signing to the clinic hearing it | About 3 seconds |
 | Clinic's question to Maya's answer being spoken | Under 15 seconds |
 | Wait before the polite follow-up | 45 seconds |
@@ -105,6 +105,6 @@ AI voices count as artificial voices under US calling rules, so real calls outsi
 
 ## Data
 
-- Video goes to Sign-Speak for recognition. SignDial does not store it unless Maya keeps an approval clip.
+- Video goes to Sign-Speak for recognition. Rook does not store it unless Maya keeps an approval clip.
 - The record stays on her device by default and can be deleted.
 - Testers see Sign-Speak's terms before they are filmed.

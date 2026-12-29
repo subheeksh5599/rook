@@ -1,8 +1,8 @@
 <div align="center">
 
-# SIGNDIAL
+# ROOK
 
-### Phone calls in ASL. You decide, SignDial does the waiting.
+### Phone calls in ASL. You decide, Rook does the waiting.
 
 ![Status](https://img.shields.io/badge/status-design-orange)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
@@ -15,7 +15,7 @@
 
 **Status: this repo holds the design. No app code has been written yet, and nothing below has been tested.**
 
-SignDial lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
+Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
 ```
 CALLING FOR YOU ≠ DECIDING FOR YOU
@@ -36,13 +36,13 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 
 ## The 20-second pitch
 
-Clinics, banks and landlords still rely on phone calls. AI can make them now, but it shouldn't make your decisions or push you back into written English. With SignDial you sign what you need, it does the waiting, and every private detail or new commitment comes back to you. The other person just answers an ordinary phone.
+Clinics, banks and landlords still rely on phone calls. AI can make them now, but it shouldn't make your decisions or push you back into written English. With Rook you sign what you need, it does the waiting, and every private detail or new commitment comes back to you. The other person just answers an ordinary phone.
 
 ## Table of contents
 
 - [How a call goes](#how-a-call-goes)
-- [What SignDial is NOT](#what-signdial-is-not)
-- [Without Sign-Speak, there is no SignDial](#without-sign-speak-there-is-no-signdial)
+- [What Rook is NOT](#what-rook-is-not)
+- [Without Sign-Speak, there is no Rook](#without-sign-speak-there-is-no-rook)
 - [Architecture](#architecture)
 - [Where the guarantee will be enforced](#where-the-guarantee-will-be-enforced)
 - [Attack and answer](#attack-and-answer)
@@ -55,21 +55,21 @@ Clinics, banks and landlords still rely on phone calls. AI can make them now, bu
 
 | Sign | Plan | Wait | Decide | Keep |
 |---|---|---|---|---|
-| Say what you need in ASL | Settle likely questions and approve | SignDial handles the menu and hold, camera off | See new questions in captions or sign, then answer | Result, transcript and your approvals |
+| Say what you need in ASL | Settle likely questions and approve | Rook handles the menu and hold, camera off | See new questions in captions or sign, then answer | Result, transcript and your approvals |
 
-**And when they call you back,** you answer live in ASL and SignDial speaks your replies.
+**And when they call you back,** you answer live in ASL and Rook speaks your replies.
 
-## What SignDial is NOT
+## What Rook is NOT
 
-- **Not a relay service.** Relay interpreters are better for real conversations, and SignDial offers a switch to relay.
+- **Not a relay service.** Relay interpreters are better for real conversations, and Rook offers a switch to relay.
 - **Not for emergencies.**
 - **Not offline.** The Deaf caller needs internet. The other person doesn't.
 - **Not for every sign language.** It is built for ASL and English.
 - **Not the first tool to turn signing into a phone call.** What we focus on is who decides during the call.
 
-## Without Sign-Speak, there is no SignDial
+## Without Sign-Speak, there is no Rook
 
-| SignDial needs | Sign-Speak provides |
+| Rook needs | Sign-Speak provides |
 |---|---|
 | To understand full ASL sentences | IRIS 5 recognition |
 | To ask you a question in ASL | The signing avatar |
@@ -87,7 +87,7 @@ flowchart TB
     C["Clinic on an ordinary phone"]
     J["Clinic played in a browser"]
   end
-  subgraph SignDial
+  subgraph Rook
     A["Caller app"]
     G["Approval gate"]
     P["Planner"]
@@ -109,7 +109,7 @@ One question during a call:
 ```mermaid
 sequenceDiagram
   participant C as Clinic
-  participant D as SignDial
+  participant D as Rook
   participant M as Maya
   C->>D: What is her date of birth?
   D->>C: One moment, I am checking with her.
