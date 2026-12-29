@@ -91,6 +91,9 @@ try {
 finally {
   clearInterval(feed); await ctx.close(); await browser.close(); tunnel.kill(); srv.close(); srv.closeAllConnections();
   if (picked) {
+    // Two people talking at once would spoil the recording, so it is measured.
+    const a = track(them), b = track(rook), loud = (x, i) => { let m = 0; for (let j = i; j < Math.min(i + 1600, x.length - 1); j += 2) m = Math.max(m, Math.abs(x.readInt16LE(j))); return m > 700; }; let both = 0, where = [];
+    for (let i = 0; i < Math.min(a.length, b.length); i += 1600) if (loud(a, i) && loud(b, i)) { both += 50; where.push((i / 32000).toFixed(1)); } at(both ? `voices overlap for ${both} ms, from ${where[0]}s to ${where.at(-1)}s after pickup` : 'voices never overlap');
     writeFileSync(`${OUT}/them.wav`, wav(track(them))); writeFileSync(`${OUT}/rook.wav`, wav(track(rook)));
     const last = frames.at(-1), list = frames.map(([t, f], i) => `file '${f}'\nduration ${(((frames[i + 1]?.[0] ?? t + 1500) - t) / 1000).toFixed(4)}`).join('\n'); writeFileSync(`${OUT}/frames/list.txt`, `${list}\nfile '${last[1]}'\n`);
     const late = ((picked - frames[0][0]) / 1000).toFixed(2);
@@ -102,11 +105,11 @@ finally {
 /** Plays the phone service and a dentist who answers in recorded lines. */
 async function standIn() {
   const line = k => { const b = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', `experiments/out/lines/${k}.mp3`, '-af', 'highpass=f=300,lowpass=f=3400', '-ar', '8000', '-ac', '1', '-c:a', 'pcm_mulaw', '-f', 'wav', 'pipe:1']).stdout; return spawnSync('ffmpeg', ['-loglevel', 'error', '-i', 'pipe:0', '-ar', '16000', '-ac', '1', '-f', 's16le', 'pipe:1'], { input: b }).stdout; };
-  await sleep(2500); let queue = [], play = [], next = Date.now(), last = 0; ws = new WebSocket(dialled.ncco[0].endpoint[0].uri, 'WSBRIDGE', { lookup });
+  await sleep(2500); let queue = [], play = [], next = Date.now(), last = 0, ended = 0; ws = new WebSocket(dialled.ncco[0].endpoint[0].uri, 'WSBRIDGE', { lookup });
   ws.on('message', (d, bin) => { if (bin) play.push(d); else { const m = JSON.parse(d); if (m.action === 'notify') play.push(m); if (m.action === 'clear') { play = []; ws.send('{"event":"websocket:cleared"}'); } } });
   await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); ws.send('{"event":"websocket:connected","content-type":"audio/l16;rate=16000"}');
-  feed = setInterval(() => { while (Date.now() >= next) { next += 20; const f = Buffer.from(queue.shift() ?? Buffer.alloc(640)); for (let i = 0; i < f.length; i += 2) f.writeInt16LE(Math.max(-32768, Math.min(32767, f.readInt16LE(i) + Math.round((Math.random() - .5) * 120))), i); if (ws.readyState === 1) ws.send(f); while (play.length && !Buffer.isBuffer(play[0])) ws.send(JSON.stringify({ event: 'websocket:notify', payload: play.shift().payload })); if (play.shift()) last = Date.now(); } }, 5);
+  feed = setInterval(() => { while (Date.now() >= next) { next += 20; const f = Buffer.from(queue.shift() ?? Buffer.alloc(640)); for (let i = 0; i < f.length; i += 2) f.writeInt16LE(Math.max(-32768, Math.min(32767, f.readInt16LE(i) + Math.round((Math.random() - .5) * 120))), i); if (ws.readyState === 1) ws.send(f); while (play.length && !Buffer.isBuffer(play[0]) && (ended = Date.now())) ws.send(JSON.stringify({ event: 'websocket:notify', payload: play.shift().payload })); if (play.shift()) last = Date.now(); } }, 5);
   const quiet = () => until(() => last && !play.length && Date.now() - last > 1200, 'Rook to finish', 60000), talk = async k => { const b = line(k); for (let i = 0; i + 640 <= b.length; i += 640) queue.push(b.subarray(i, i + 640)); await until(() => !queue.length, 'line'); };
-  const answered = async re => { await until(async () => (await words()).some(w => /^You/.test(w) && re.test(w)), 'an answer', 60000); await quiet(); };
+  const answered = async re => { await until(async () => (await words()).some(w => /^You/.test(w) && re.test(w)), 'an answer', 60000); const seen = Date.now(); await until(() => ended > seen, 'Rook to say it aloud', 30000); await quiet(); }; // the answer is on screen before it is spoken
   await quiet(); await talk('dob'); await answered(/share/i); await talk('time'); await answered(/tuesday/i); await talk('conf');
 }
