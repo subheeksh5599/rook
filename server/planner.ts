@@ -24,7 +24,7 @@ export function menuKey(heard: string, goal: string, orSomeone = true): string |
   const num: Record<string, string> = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', zero: '0' };
   const K = '(\\d|one|two|three|four|five|six|seven|eight|nine|zero)';
   const keyFirst = t.search(/\bpress\b/) < t.search(/\b(for|to) (?!calling)/);
-  if (!keyFirst) for (const m of t.matchAll(new RegExp(`(?:for|to) ([^,.;]+?),? press ${K}`, 'g'))) opts.push({ label: m[1]!, key: num[m[2]!] ?? m[2]! });
+  if (!keyFirst) for (const m of t.matchAll(new RegExp(`(?:for|to) ([^,.;:]+?)[,.;:]? ?(?:please )?press ${K}`, 'g'))) opts.push({ label: m[1]!, key: num[m[2]!] ?? m[2]! });
   if (keyFirst) for (const m of t.matchAll(new RegExp(`press ${K} (?:for|to) ([^,.;]+)`, 'g'))) opts.push({ label: m[2]!, key: num[m[1]!] ?? m[1]! });
   if (!opts.length) return null;
   const words = new Set(goal.toLowerCase().match(/[a-z]{4,}/g)?.map(w => w.replace(/s$/, '')) ?? []);

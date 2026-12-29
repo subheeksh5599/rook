@@ -67,3 +67,6 @@ test('a confirmation number is never mistaken for being put on hold', () => {
 test('"your confirmation number and the 4719" is still a confirmation, because French "est" and "et" sound the same', async () => {
   const d = await go("Perfect, it's reserved your confirmation number and the 4719"); assert.equal(d.action === 'finish' && d.confirmation, '4719'); assert.notEqual((await go('Can I have your confirmation number and the date?')).action, 'finish');
 });
+test('the menu is understood however its pauses are written down', () => {
+  for (const p of [',', ';', '.', ':', ' -', '']) { const m = `Thank you for calling Maple Street Dental. This is a practice line for appointments${p === ' -' ? '' : p} press 1. For billing${p === ' -' ? '' : p} press 2.`; assert.equal(menuKey(m, plan.goal), '1', m); assert.equal(menuKey(m, 'Ask about billing'), '2', m); }
+});
