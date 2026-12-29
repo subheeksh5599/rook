@@ -47,7 +47,9 @@ Saying she is Deaf is Maya's choice. The other wording is "She'll be answering t
 
 **Does it work offline?** No. The Deaf caller needs internet. The other person only needs an ordinary phone.
 
-**Does it work in every sign language?** No. It is built for ASL and English.
+**Does it work in every sign language?** No. Rook understands ASL only.
+
+**Can I call someone who doesn't speak English?** Yes, in the browser. You sign in ASL. They talk in their own language. Rook handles everything in between. We have tested whole calls in Spanish. French is built, but only its translation has been checked.
 
 ## The demo
 

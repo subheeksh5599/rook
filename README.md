@@ -8,7 +8,7 @@
 
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-in%20progress-orange)
-[![Tests](https://img.shields.io/badge/tests-56%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-62%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -22,6 +22,8 @@
 **Status: the web app works from start to finish when you run it yourself, with the other person answering in a browser. Calling an ordinary phone is built and tested up to the phone network, but no real phone has rung yet. Rook is not hosted yet, and there is no Android app.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
+
+**You sign in ASL. They talk in their own language. Rook handles everything in between.**
 
 ```
 CALLING FOR YOU ≠ DECIDING FOR YOU
@@ -39,6 +41,8 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Whole calls, live | 10 of 10 finished on 29 December 2026, with avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
 | Caller app | Working locally | [web/caller.js](web/caller.js) |
 | Talk live, and calls back | Working locally | [experiments/app.mjs](experiments/app.mjs) |
+| Calls in Spanish | Working in the browser. 4 of 4 live calls finished on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [experiments/spanish.mjs](experiments/spanish.mjs) |
+| Calls in French | Built. Only the translation has been checked | [server/tongue.ts](server/tongue.ts) |
 | Android app | Not started | |
 | Try page, where you play Mum or the dentist | Working locally | [web/try/](web/try/index.html) |
 | Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service. No real phone has rung yet | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
@@ -53,6 +57,7 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 
 - [How a call goes](#how-a-call-goes)
 - [Who you can call](#who-you-can-call)
+- [When they speak another language](#when-they-speak-another-language)
 - [Calling an ordinary phone](#calling-an-ordinary-phone)
 - [What Rook is NOT](#what-rook-is-not)
 - [Without Sign-Speak, there is no Rook](#without-sign-speak-there-is-no-rook)
@@ -90,6 +95,26 @@ Anyone with an ordinary phone, except emergency services.
 
 Our demo uses a dentist because one call shows everything: a menu, a hold queue, a private question, a decision and a call back. We have also tested a short family chat.
 
+## When they speak another language
+
+You always sign in ASL. The other person can speak Spanish or French in their browser, and their page is in their language too.
+
+| Step | What happens |
+|---|---|
+| They speak | The browser's speech recognition writes down their words |
+| You read | Sign-Speak translates them into English. You see captions, the original words, and ASL from the avatar if you want it |
+| You sign | IRIS 5 reads your ASL into English |
+| You check | You see the English, the translation, and what that translation means when turned back into English |
+| They hear | Their browser says it aloud in their language |
+
+**A changed detail doesn't get spoken quietly.** Rook compares days, times, numbers and "not" before and after translation. If something changed, it warns you and waits for you to decide.
+
+Rook's own opening lines are written by hand in each language, because machine translation turned "I'm calling for Maya" into "I'm calling Maya".
+
+In our Spanish calls, the dentist's question reached Maya's screen about 2.3 seconds after they stopped talking.
+
+For English calls, Sign-Speak handles the voice. An outside speech service reads each sentence when it is set up, with Sign-Speak as the backup.
+
 ## Calling an ordinary phone
 
 The other person needs no app and no link. They pick up and talk.
@@ -115,7 +140,7 @@ Rook only rings numbers on the server's approved list, and stops at a daily limi
 - **Not a relay service.** A human interpreter is still better for long, fast or sensitive conversations.
 - **Not for emergencies.**
 - **Not offline.** The Deaf caller needs internet. The other person doesn't.
-- **Not for every sign language.** It is built for ASL and English.
+- **Not for every sign language.** Rook understands ASL only. The person you call can speak English, Spanish or French.
 - **Not the first tool to turn signing into a phone call.** What we focus on is who decides during the call.
 
 ## Without Sign-Speak, there is no Rook
@@ -125,7 +150,8 @@ Rook only rings numbers on the server's approved list, and stops at a daily limi
 | To understand full ASL sentences | IRIS 5 recognition |
 | To ask you a question in ASL | The signing avatar |
 | To follow the other person | Speech recognition |
-| To say your answer | Text to speech |
+| To say your answer in English | Text to speech |
+| To call someone who speaks another language | Text translation |
 
 ## Architecture
 
@@ -191,6 +217,7 @@ sequenceDiagram
 | "Just say yes for her" | Refused | [gate.test.ts](test/gate.test.ts) |
 | The planner invents a time | The gate blocks the line | [gate.test.ts](test/gate.test.ts) |
 | A visitor enters a stranger's number | Refused, nothing is dialled | [phone.test.ts](test/phone.test.ts) |
+| A translation changes the day, or drops a "not" | Shown to Maya, not spoken until she agrees | [tongue.test.ts](test/tongue.test.ts) |
 | Line noise, or an echo of Rook's own voice | Not taken as an answer | [phone.test.ts](test/phone.test.ts) |
 
 ## Limitations
@@ -201,6 +228,8 @@ sequenceDiagram
 - No Deaf signer has tried it yet.
 - In browser calls, the first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
 - IRIS misread some of our avatar clips, including a wrong day. We don't yet know how well it reads real signers in Rook.
+- Spanish and French work in the browser only, not on phone lines yet. No native speaker has checked the wording.
+- For those languages, the browser may send the other person's voice to its maker's speech service. Their page says so before they answer.
 - Someone answering in a browser should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
 - Real calls to the public need a legal review first.
@@ -236,7 +265,7 @@ You need an account with the phone service and an address where the internet can
 
 ## Tests
 
-`npm test` runs 56 tests without using API credit.
+`npm test` runs 62 tests without using API credit.
 
 | Suite | Tests | What it covers |
 |---|---|---|
@@ -244,6 +273,7 @@ You need an account with the phone service and an address where the internet can
 | [planner.test.ts](test/planner.test.ts) | 14 | Sorting offers, private questions, prices and small talk |
 | [gate.test.ts](test/gate.test.ts) | 8 | What Rook may and may not say |
 | [phone.test.ts](test/phone.test.ts) | 6 | Ringing, picking up, sound both ways, no answer and hanging up |
+| [tongue.test.ts](test/tongue.test.ts) | 6 | Spanish calls, changed details and failed translations |
 
 ## Project layout
 
@@ -265,15 +295,13 @@ The live conversation comes first, then the approval gate, then menus and hold. 
 
 ## Where Rook could go
 
-None of this is built. Rook works in ASL and English today.
+None of this is built yet.
 
 | Idea | What it would open up | What it needs |
 |---|---|---|
-| **Sign in ASL, call someone who speaks Spanish** | Calls to family, friends and businesses who don't speak English | Spanish speech in and out, and a second check of every day, time, number and name after translation |
+| **Other languages on ordinary phones** | Calling someone who speaks Spanish on their own phone | Speech recognition and a voice for each language on the phone line |
 | **Captions and call summaries in more languages** | Deaf people who sign ASL but read another language at home | Translated screens, with the exact English line shown beside each approval |
 | **More sign languages** | Deaf people who sign BSL, LSF, ISL and others | Models that read full sentences in each language, and fluent Deaf signers to test them |
-
-**What we have checked:** in a small test, Sign-Speak's text translation kept the meaning of 5 out of 5 call lines between English and Spanish, at about 1.2 seconds each.
 
 **Why sign languages come last:** each one is its own language, not a version of ASL. Sign-Speak's models read and sign only ASL today. A wrong "yes" or a wrong day could book the wrong appointment, so we would add a sign language only after its own signers have tested it.
 
