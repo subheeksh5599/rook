@@ -40,11 +40,12 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 
 ## The 20-second pitch
 
-Clinics, banks and landlords still rely on phone calls. AI can make them now, but it shouldn't make your decisions or push you back into written English. With Rook you sign what you need, it does the waiting, and every private detail or new commitment comes back to you. The other person just answers an ordinary phone.
+Everyone you might want to call has a phone: your mum, your boss, your kid's school, the pizza place, the dentist. AI can make calls now, but it shouldn't make your decisions or push you back into written English. With Rook you sign, it speaks, and every private detail or new commitment comes back to you. If there's a menu or a hold queue, Rook does the waiting. The other person just answers an ordinary phone.
 
 ## Table of contents
 
 - [How a call goes](#how-a-call-goes)
+- [Who you can call](#who-you-can-call)
 - [What Rook is NOT](#what-rook-is-not)
 - [Without Sign-Speak, there is no Rook](#without-sign-speak-there-is-no-rook)
 - [Architecture](#architecture)
@@ -65,9 +66,23 @@ Clinics, banks and landlords still rely on phone calls. AI can make them now, bu
 
 **And when they call you back,** you answer live in ASL and Rook speaks your replies.
 
+## Who you can call
+
+Anyone with an ordinary phone, except emergency services.
+
+| Who | For example |
+|---|---|
+| Family and friends | Catch up, make plans, say happy birthday |
+| Work | Call in sick, sort out a shift, take a call from your boss |
+| School | Ask a teacher how your child is doing |
+| Everyday life | Order food, book a table, call a repair person |
+| Offices and services | Move an appointment, ask about a fee, sit out the hold music |
+
+Our demo uses a dentist because one call shows everything: a menu, a hold queue, a private question, a decision and a call back. It is the only kind of call we have tested so far.
+
 ## What Rook is NOT
 
-- **Not a relay service.** Relay interpreters are better for real conversations, and Rook offers a switch to relay.
+- **Not a relay service.** A human interpreter is still better for long, fast or sensitive conversations, and Rook offers a switch to relay.
 - **Not for emergencies.**
 - **Not offline.** The Deaf caller needs internet. The other person doesn't.
 - **Not for every sign language.** It is built for ASL and English.
@@ -148,7 +163,8 @@ sequenceDiagram
 ## Limitations
 
 - Recognition will make mistakes. Names, numbers, dates, prices and "not" are checked before they are spoken.
-- A business may still hang up on an AI assistant.
+- Someone may still hang up on an AI assistant.
+- Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
 - No Deaf signer has tried it yet.
 - Live practice calls sometimes stall, and hold audio can be mistaken for the person answering.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
@@ -177,7 +193,7 @@ None of this is built. Rook works in ASL and English today.
 
 | Idea | What it would open up | What it needs |
 |---|---|---|
-| **Sign in ASL, call someone who speaks Spanish** | Calls to businesses and family who don't speak English | Spanish speech in and out, and a second check of every day, time, number and name after translation |
+| **Sign in ASL, call someone who speaks Spanish** | Calls to family, friends and businesses who don't speak English | Spanish speech in and out, and a second check of every day, time, number and name after translation |
 | **Captions and call summaries in more languages** | Deaf people who sign ASL but read another language at home | Translated screens, with the exact English line shown beside each approval |
 | **More sign languages** | Deaf people who sign BSL, LSF, ISL and others | Models that read full sentences in each language, and fluent Deaf signers to test them |
 

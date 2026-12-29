@@ -6,11 +6,11 @@
 
 ## The problem
 
-Clinics, banks and landlords still rely on phone calls. AI can make those calls now, but it shouldn't make a Deaf person's decisions or push them back into written English.
+So much of life still happens by phone: family, friends, work, school, and every office that says "please call us". AI can make calls now, but it shouldn't make a Deaf person's decisions or push them back into written English.
 
 ## How it works
 
-Maya is a fictional caller.
+Rook is for calling anyone with an ordinary phone, except emergency services. The dentist below is one example, picked because it shows a menu, a hold queue, a private question and a call back in one story. Maya is a fictional caller.
 
 1. **She signs what she needs.** "Move my dentist appointment to next week, any afternoon."
 2. **She settles the likely questions first.** Backup dates, a price limit, and what may be shared. She approves the plan.
@@ -41,7 +41,7 @@ Saying she is Deaf is Maya's choice. The other wording is "She'll be answering t
 
 ## Questions people will ask
 
-**Why not video relay?** Relay is great for real conversations. But a two-minute errand shouldn't mean sitting with an interpreter through menus and hold music. And many countries still have no national video relay service at all.
+**Why not video relay?** A human interpreter is still better for long, fast or sensitive conversations. But calling your mum or moving an appointment shouldn't always need a third person in the call, or an interpreter sitting through hold music with you. And many countries still have no national video relay service at all.
 
 **What if they hang up?** Some might. Rook opens with who it's calling for and why, says it's an AI assistant, and explains the pauses. It asks once more if they start to refuse. If they still refuse, Maya keeps a record of the call and can switch to relay.
 
