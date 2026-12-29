@@ -1,0 +1,14 @@
+{
+  "brief": "Please move my dentist appointment to next week, any afternoon.",
+  "accept": "Yes, please book that for me.",
+  "decline": "No, that does not work for me.",
+  "no_share": "No, I do not want to share that.",
+  "tuesday": "Yes, Tuesday afternoon is good for me.",
+  "monday": "Yes, I can come on Monday morning.",
+  "not_monday": "I can not come on Monday.",
+  "later": "Do you have a later appointment?",
+  "repeat": "Please repeat the question.",
+  "cost": "How much will the appointment cost?",
+  "insurance": "My insurance is still the same.",
+  "thanks": "Thank you for your help, goodbye."
+}

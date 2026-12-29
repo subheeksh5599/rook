@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf-8><title>signing check</title><canvas id=c width=688 height=512></canvas><video id=av autoplay playsinline muted></video>
+<script type=module>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');let src=null;
+setInterval(()=>{if(src)cx.drawImage(src,0,0,688,512);else{cx.fillStyle='#888';cx.fillRect(0,0,688,512)}},33);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const say=(...a)=>console.log(((performance.now())/1000).toFixed(1)+'s',...a);
+window.run=async({secret,ice,clips,speech,sayings})=>{
+ const log=[],waits=[],T=performance.now();const now=()=>performance.now();
+ const load=async u=>{const blob=await(await fetch(u)).blob();return new Promise((r,j)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.width=80;document.body.append(v);v.src=URL.createObjectURL(blob);v.preload='auto';v.oncanplaythrough=()=>r(v);v.onerror=()=>j(new Error('load '+u));v.load()})};
+ const vids={};for(const k in clips)vids[k]=await load('/assets/clips/'+k+'.mp4');
+ say('clips loaded');const ac=new AudioContext();await Promise.race([ac.resume(),sleep(1000)]);say('audio',ac.state);const dest=ac.createMediaStreamDestination();
+ // A faint noise floor keeps the audio track flowing, so the end of a sentence is detected.
+ const nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);{const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*0.0006}const ns=ac.createBufferSource();ns.buffer=nb;ns.loop=true;ns.connect(dest);ns.start();
+ const pc=new RTCPeerConnection({iceServers:ice});const dc=pc.createDataChannel('sign-speak-events');
+ dc.onmessage=e=>{const m=JSON.parse(e.data);if(!/delta|usage/.test(m.type))say(m.type,m.text??m.error?.message??m.session?.queue_position??'');m._t=now();log.push(m);for(const w of [...waits])if(w.f(m)){waits.splice(waits.indexOf(w),1);w.r(m)}};
+ const until=(f,ms)=>new Promise(r=>{const w={f,r};waits.push(w);setTimeout(()=>{const i=waits.indexOf(w);if(i>=0){waits.splice(i,1);r(null)}},ms)});
+ const send=o=>{const event_id=crypto.randomUUID();dc.send(JSON.stringify({event_id,...o}));return event_id};
+ pc.ontrack=e=>{if(e.track.kind==='video')document.getElementById('av').srcObject=new MediaStream([e.track])};
+ dest.stream.getAudioTracks().forEach(t=>pc.addTrack(t,dest.stream));const vs=cv.captureStream(30);vs.getVideoTracks().forEach(t=>pc.addTrack(t,vs));
+ const adm=until(m=>m.type==='session.admitted',90000);
+ await pc.setLocalDescription(await pc.createOffer());
+ await new Promise(r=>{if(pc.iceGatheringState==='complete')r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,3000)});
+ const res=await fetch('https://api.sign-speak.com/v1/realtime/calls',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/sdp'},body:pc.localDescription.sdp});
+ if(res.status!==201)return{error:res.status+' '+await res.text()};
+ const loc=res.headers.get('Location');await pc.setRemoteDescription({type:'answer',sdp:await res.text()});
+ say('answer set');pc.onconnectionstatechange=()=>say('pc',pc.connectionState);const a=await adm;say('admitted',!!a);if(!a)return{error:'not admitted',log};
+ const out={admitMs:Math.round(a._t-T),location:loc,signing:[],speech:[],avatar:[]};await sleep(500);
+ for(const k in clips){const v=vids[k];v.currentTime=0;await sleep(150);src=v;await sleep(350);
+  send({type:'slr.start'});await sleep(150);v.play().catch(e=>say('play failed',e.message));await Promise.race([new Promise(r=>v.onended=r),sleep((v.duration||3)*1000+1500)]);const end=now();if(!v.ended)say('clip did not finish',k,v.currentTime,v.paused);await sleep(250);
+  const d=until(m=>m.type==='slr.transcript.done'||(m.type==='error'),20000);const st=now();send({type:'slr.stop'});const m=await d;
+  out.signing.push({k,want:clips[k],got:m?.text??JSON.stringify(m?.error??null),conf:m?.confidence,stopToDone:m?Math.round(m._t-st):null,signEndToDone:m?Math.round(m._t-end):null});await sleep(250)}
+ for(const k in speech){const b=await ac.decodeAudioData(await(await fetch(speech[k])).arrayBuffer());const s=ac.createBufferSource();s.buffer=b;s.connect(dest);
+  const n0=log.length;const d=until(m=>m.type==='asr.transcript.done',12000);s.start();const end=now()+b.duration*1000;await sleep(b.duration*1000+600);
+  send({type:'asr.mute'});const m=await d;send({type:'asr.unmute'});await sleep(1200);
+  const seen=log.slice(n0).filter(m=>/^asr.transcript/.test(m.type)).map(m=>[Math.round(m._t-end),m.type.split('.').pop(),m.text]);
+  out.speech.push({want:sayings[k],got:m?.text,endToDone:m?Math.round(m._t-end):null,seen})}
+ for(const text of ['Tuesday 3 PM. OK?','What is your date of birth?']){const t0=now();const st=until(m=>m.type==='slg.render.started',20000),dn=until(m=>m.type==='slg.render.done',30000);send({type:'slg.render',text});const s=await st,e=await dn;out.avatar.push({text,toStart:s?Math.round(s._t-t0):null,toDone:e?Math.round(e._t-t0):null})}
+ out.usage=log.filter(m=>m.type==='usage.update').at(-1)?.usage;out.errors=log.filter(m=>m.type==='error');out.types=[...new Set(log.map(m=>m.type))];
+ await fetch(new URL(loc,'https://api.sign-speak.com'),{method:'DELETE',headers:{Authorization:'Bearer '+secret}});pc.close();return out};
+window.ready=true;
+</script>
