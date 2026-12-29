@@ -8,7 +8,7 @@
 
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-in%20progress-orange)
-[![Tests](https://img.shields.io/badge/tests-65%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-68%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -41,8 +41,7 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Whole calls, live | 10 of 10 finished on 29 December 2026, with avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
 | Caller app | Working locally | [web/caller.js](web/caller.js) |
 | Talk live, and calls back | Working locally | [experiments/app.mjs](experiments/app.mjs) |
-| Calls in Spanish | Working in the browser. 4 of 4 live calls finished on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [experiments/spanish.mjs](experiments/spanish.mjs) |
-| Calls in French | Built. Only the translation has been checked | [server/tongue.ts](server/tongue.ts) |
+| Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Not started | |
 | Try page, where you play Mum or the dentist | Working locally | [web/try/](web/try/index.html) |
 | Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service. No real phone has rung yet | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
@@ -111,9 +110,11 @@ You always sign in ASL. The other person can speak Spanish or French in their br
 
 Rook's own lines are written by hand in each language, because machine translation turned "I'm calling for Maya" into "I'm calling Maya".
 
-In Spanish, the usual replies are written by hand too. Rook uses "usted" with offices and "tú" with people you know, and you can choose whether it speaks of you as a woman or a man. The voice is Latin American where the browser has one.
+The usual replies are written by hand too. Rook is polite with offices ("usted", "vous") and casual with people you know ("tú", "tu"), and you can choose whether it speaks of you as a woman or a man. The Spanish voice is Latin American where the browser has one.
 
-In our Spanish calls, the dentist's question reached Maya's screen about 2.3 seconds after they stopped talking.
+Other replies are machine translated in the same polite style. In our check of 30 such replies, all came out polite in both languages. If a casual word appears in a polite call, you see a warning before it is spoken.
+
+In these calls, the dentist's question reached Maya's screen about 2.3 seconds after they stopped talking.
 
 For English calls, Sign-Speak handles the voice. An outside speech service reads each sentence when it is set up, with Sign-Speak as the backup.
 
@@ -231,7 +232,7 @@ sequenceDiagram
 - In browser calls, the first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
 - IRIS misread some of our avatar clips, including a wrong day. We don't yet know how well it reads real signers in Rook.
 - Spanish and French work in the browser only, not on phone lines yet. No native speaker has checked the wording.
-- In Spanish, a less common reply is machine translated. Rook asks for polite wording, but a casual word can still slip through.
+- Less common replies are machine translated, and idioms can come out wrong. "If something opens up" became "if any question comes up". The version translated back into English is there so you can catch this.
 - For those languages, the browser may send the other person's voice to its maker's speech service. Their page says so before they answer.
 - Someone answering in a browser should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
@@ -268,15 +269,15 @@ You need an account with the phone service and an address where the internet can
 
 ## Tests
 
-`npm test` runs 65 tests without using API credit.
+`npm test` runs 68 tests without using API credit.
 
 | Suite | Tests | What it covers |
 |---|---|---|
 | [call.test.ts](test/call.test.ts) | 28 | Menus, hold, questions, misheard words, call backs and who may do what |
-| [planner.test.ts](test/planner.test.ts) | 14 | Sorting offers, private questions, prices and small talk |
+| [planner.test.ts](test/planner.test.ts) | 15 | Sorting offers, private questions, prices and small talk |
 | [gate.test.ts](test/gate.test.ts) | 8 | What Rook may and may not say |
 | [phone.test.ts](test/phone.test.ts) | 6 | Ringing, picking up, sound both ways, no answer and hanging up |
-| [tongue.test.ts](test/tongue.test.ts) | 9 | Spanish calls, polite and casual wording, changed details and failed translations |
+| [tongue.test.ts](test/tongue.test.ts) | 11 | Spanish and French calls, polite and casual wording, changed details and failed translations |
 
 ## Project layout
 

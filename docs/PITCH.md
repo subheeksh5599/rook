@@ -24,13 +24,13 @@ Rook is for calling anyone with an ordinary phone, except emergency services. Th
 
 When Rook calls:
 
-> "Hi, I'm calling for Maya Lee, a Deaf patient of yours. She'd like to move her appointment. I'm her AI assistant, and she'll answer your questions herself in sign language, so there may be short pauses. I'm transcribing this call for her."
+> "Hi, I'm an AI assistant calling for Maya Lee, who is Deaf. Maya would like to move a dentist appointment to next week, any afternoon. I'm transcribing this call, and there may be short pauses."
 
 When the clinic calls her:
 
-> "Hi, you've reached Maya Lee. She's Deaf and answers in sign language. I'm her AI assistant, and I'll speak her replies and transcribe the call. Go ahead."
+> "Hi, this is the AI assistant for Maya Lee, who is Deaf. I'm transcribing this call. Go ahead."
 
-Saying she is Deaf is Maya's choice. The other wording is "She'll be answering through me, so there may be short pauses." The AI and transcription notice always stays.
+Saying she is Deaf is Maya's choice. Without it, Rook only gives her name. The AI and transcription notice always stays.
 
 ## Her call, her rules
 
@@ -49,7 +49,7 @@ Saying she is Deaf is Maya's choice. The other wording is "She'll be answering t
 
 **Does it work in every sign language?** No. Rook understands ASL only.
 
-**Can I call someone who doesn't speak English?** Yes, in the browser. You sign in ASL. They talk in their own language. Rook handles everything in between. We have tested whole calls in Spanish. French is built, but only its translation has been checked.
+**Can I call someone who doesn't speak English?** Yes, in the browser. You sign in ASL. They talk in their own language. Rook handles everything in between. We have tested whole calls in Spanish and French.
 
 ## The demo
 
