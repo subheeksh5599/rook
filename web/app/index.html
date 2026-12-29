@@ -15,8 +15,9 @@
 import { caller } from '/caller.js'; import { h } from '/ui.js';
 const box = document.querySelector('#share');
 caller(document.querySelector('#caller'), { onCall: c => {
+  if (c.phone) return;
   const url = `${location.origin}/answer/#${c.id}.${c.clinicToken}.${c.talk ? 1 : 0}`, field = h('input', { readOnly: true, value: url, 'aria-label': 'Link for the other person', onclick: e => e.target.select() });
-  box.replaceChildren(h('h2', {}, 'Who picks up?'), h('p', {}, 'Rook can’t ring real phone numbers yet. Send this link to the person you’re calling. They answer in their browser.'), field, h('button', { class: 'b', type: 'button', onclick: async e => { await navigator.clipboard.writeText(url).catch(() => field.select()); e.target.textContent = 'Copied'; } }, 'Copy link')); box.hidden = false;
+  box.replaceChildren(h('h2', {}, 'Who picks up?'), h('p', {}, 'Send this link to the person you’re calling. They answer in their browser.'), field, h('button', { class: 'b', type: 'button', onclick: async e => { await navigator.clipboard.writeText(url).catch(() => field.select()); e.target.textContent = 'Copied'; } }, 'Copy link')); box.hidden = false;
 } });
 </script>
 </body>

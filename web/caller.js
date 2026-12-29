@@ -7,7 +7,7 @@ const LABEL = { menu: 'In the phone menu', hold: 'On hold', ringing: 'Calling', 
 const load = async src => { const v = h('video', { muted: true, playsInline: true, src: URL.createObjectURL(await (await fetch(src)).blob()) }); await new Promise((r, j) => { v.oncanplaythrough = r; v.onerror = () => j(new Error('That clip did not load.')); v.load(); }); return v; };
 
 export function caller(root, { sample = null, onCall = () => {} } = {}) {
-  const S = { talk: sample?.talk ?? null, name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', ready: false, reading: false, signingText: '' };
+  const S = { talk: sample?.talk ?? null, name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', phone: false, number: '', code: '', ready: false, reading: false, signingText: '' };
   let side = null, call = null, camera = null, since = 0, tick = 0, stream = null, turnEnds = 0;
   const status = h('p', { class: 'state' }), time = h('span', { class: 'time' }), main = h('div', { class: 'main' }), end = h('button', { class: 'b end', type: 'button', onclick: () => side?.hangUp(), hidden: true }, 'Hang up');
   const alert = h('p', { class: 'sr', role: 'status' });
@@ -45,8 +45,8 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
 
   // ---- the call ----
   async function connect(ac) {
-    const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk });
-    call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim() });
+    const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk, ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
+    call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim(), phone: S.phone });
     side.openSession({ avatar: S.avatar, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
   }
   async function gotRequest(text) {
@@ -83,6 +83,10 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       h('h1', {}, 'Who are you calling?'),
       h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'Kind of call' }, [[true, 'Someone I know', 'Mum, a friend, your boss. You talk live in ASL.'], [false, 'An office or service', 'Rook handles the menu and the hold music first.']].map(([v, t, d]) =>
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.talk === v), onclick: () => { S.talk = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
+      S.canPhone && h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'How to reach them' }, [[true, 'Ring their phone', 'A normal phone call. They just pick up and talk.'], [false, 'Send a link', 'They answer in their browser.']].map(([v, t, d]) =>
+        h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.phone === v), onclick: () => { S.phone = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
+      S.phone && field('Their phone number', h('input', { type: 'tel', value: S.number, maxLength: 24, autocomplete: 'off', placeholder: '+91 98765 43210', oninput: e => { S.number = e.target.value; go.disabled = !ok(); } })),
+      S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; go.disabled = !ok(); } })),
       field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); } })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Also show their words in sign, with an avatar. Captions are always on.')),
       go = btn('Next', () => { const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })(); }, 'go', { disabled: !ok() }),
@@ -115,7 +119,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         S.result?.confirmation && h('p', { class: 'conf' }, h('span', {}, 'Confirmation number'), h('b', {}, S.result.confirmation)),
         S.result?.approved && h('p', {}, h('span', { class: 'lab' }, sample ? 'Maya approved: ' : 'You approved: '), `“${S.result.approved}”`), !S.result?.confirmation && S.result?.summary && h('p', {}, S.result.summary),
         talk(true), h('div', { class: 'row' }, btn('Save the record', save), btn('New call', () => { side.closeSession().catch(() => {}); side.end(); location.reload(); }, 'go'))];
-      if (s === 'menu' || s === 'hold' || s === 'ringing') return [mascot(), h('h1', {}, s === 'menu' ? 'Rook is in the phone menu' : s === 'hold' ? 'Rook is waiting on hold' : S.talk ? 'Calling' : 'Someone is about to answer'), h('p', {}, s === 'ringing' ? 'Your screen will flash when they pick up.' : 'Your camera is off. You can look away.'), talk()];
+      if (s === 'menu' || s === 'hold' || s === 'ringing') return [mascot(), h('h1', {}, s === 'menu' ? 'Rook is in the phone menu' : s === 'hold' ? 'Rook is waiting on hold' : S.phone ? 'Their phone is ringing' : S.talk ? 'Calling' : 'Someone is about to answer'), h('p', {}, s === 'ringing' ? 'Your screen will flash when they pick up.' : 'Your camera is off. You can look away.'), talk()];
       const q = S.question, names = sample?.answers ?? null;
       return [
         S.avatar && stream && h('video', { class: 'avatar', autoplay: true, muted: true, playsInline: true, srcObject: stream, 'aria-label': 'Avatar signing their words' }),
@@ -128,7 +132,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     },
   };
   let go, planTimer = 0;
-  const ok = () => S.talk !== null && S.name.trim().length > 0 && !S.busy;
+  const ok = () => S.talk !== null && S.name.trim().length > 0 && !S.busy && (!S.phone || (S.number.replace(/\D/g, '').length > 7 && S.code.length > 0));
   const later = () => { clearTimeout(planTimer); planTimer = setTimeout(sendPlan, 250); };
   const input = h('input', { maxLength: 400, 'aria-label': 'Type a reply', placeholder: 'Type a reply' });
   const typing = () => h('form', { class: 'type inline', onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; side.choose(t, S.question?.id ?? null, 'type'); input.value = ''; } }, input, h('button', { class: 'b' }, 'Say it'));
@@ -154,7 +158,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     main.querySelectorAll('video').forEach(v => v.play?.().catch(() => {}));
     clearInterval(tick); const beat = () => { time.textContent = on && since ? clock(Date.now() - since) : ''; const l = main.querySelector('.left'); if (l) l.textContent = ` ${clock(turnEnds - Date.now())} left`; }; beat(); if (on) tick = setInterval(beat, 1000);
   }
-  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else draw();
+  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else { draw(); fetch('/api/health').then(r => r.json()).then(j => { if (j.phone && S.screen === 'start') { S.canPhone = S.phone = true; draw(); } }).catch(() => {}); }
   addEventListener('pagehide', () => { closeCam(); side?.closeSession().catch(() => {}); });
   return { leave: async () => { closeCam(); await side?.closeSession().catch(() => {}); side?.end(); } };
 }
