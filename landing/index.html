@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rook: phone calls in ASL</title>
+<meta name="description" content="You decide, Rook does the waiting. An Android app in the making for Deaf people who sign. Sign what you need in ASL and Rook makes the phone call.">
+<meta name="theme-color" content="#FFC814">
+<meta property="og:title" content="Rook: phone calls in ASL">
+<meta property="og:description" content="You decide, Rook does the waiting.">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script>document.documentElement.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion')</script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" focusable="false">
+  <symbol id="i-download" viewBox="0 0 256 256"><path fill="currentColor" d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/></symbol><symbol id="i-pause" viewBox="0 0 256 256"><path fill="currentColor" d="M200,28H160a20,20,0,0,0-20,20V208a20,20,0,0,0,20,20h40a20,20,0,0,0,20-20V48A20,20,0,0,0,200,28Zm-4,176H164V52h32ZM96,28H56A20,20,0,0,0,36,48V208a20,20,0,0,0,20,20H96a20,20,0,0,0,20-20V48A20,20,0,0,0,96,28ZM92,204H60V52H92Z"/></symbol><symbol id="i-play" viewBox="0 0 256 256"><path fill="currentColor" d="M234.49,111.07,90.41,22.94A20,20,0,0,0,60,39.87V216.13a20,20,0,0,0,30.41,16.93l144.08-88.13a19.82,19.82,0,0,0,0-33.86ZM84,208.85V47.15L216.16,128Z"/></symbol><symbol id="i-check" viewBox="0 0 256 256"><path fill="currentColor" d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol><symbol id="i-camoff" viewBox="0 0 256 256"><path fill="currentColor" d="M249.45,69.31a12,12,0,0,0-12.51,1L212,88.43V72a20,20,0,0,0-20-20H123.88a12,12,0,0,0,0,24H188v68a12,12,0,0,0,4.46,9.33c.15.13.31.25.48.38l44,32A12,12,0,0,0,256,176V80A12,12,0,0,0,249.45,69.31ZM232,152.43l-20-14.54V118.11l20-14.54ZM56.88,31.93A12,12,0,1,0,39.12,48.07L42.69,52H32A20,20,0,0,0,12,72V184a20,20,0,0,0,20,20H180.87l18.25,20.07a12,12,0,0,0,17.76-16.14ZM36,180V76H64.51l94.55,104Z"/></symbol>
+  <symbol id="rook-body" viewBox="0 0 200 262" overflow="visible">
+    <rect x="50" y="232" width="38" height="24" rx="12" fill="#151238"/><rect x="112" y="232" width="38" height="24" rx="12" fill="#151238"/>
+    <path d="M48 92H152L168 222Q170 242 150 242H50Q30 242 32 222Z" fill="#FF5232"/>
+    <path d="M47 104H153L156 126H44Z" fill="#D93A1C"/>
+    <g fill="#FF5232"><rect x="22" y="16" width="44" height="62" rx="11"/><rect x="78" y="16" width="44" height="62" rx="11"/><rect x="134" y="16" width="44" height="62" rx="11"/><rect x="22" y="50" width="156" height="62" rx="16"/></g>
+    <g class="eyes"><circle cx="68" cy="106" r="30" fill="#fff"/><circle cx="132" cy="106" r="30" fill="#fff"/>
+      <g class="pupils"><circle cx="68" cy="106" r="15" fill="#151238"/><circle cx="132" cy="106" r="15" fill="#151238"/><circle cx="74" cy="100" r="5" fill="#fff"/><circle cx="138" cy="100" r="5" fill="#fff"/></g>
+      <g class="lids" clip-path="url(#eyeclip)"><rect class="lid" x="34" y="74" width="132" height="64" fill="#D93A1C"/></g></g>
+    <circle cx="50" cy="152" r="10" fill="#FF9BD2"/><circle cx="150" cy="152" r="10" fill="#FF9BD2"/>
+    <path d="M84 154Q100 172 116 154" fill="none" stroke="#151238" stroke-width="7" stroke-linecap="round"/>
+  </symbol>
+  <clipPath id="eyeclip"><circle cx="68" cy="106" r="31"/><circle cx="132" cy="106" r="31"/></clipPath>
+  <symbol id="handset" viewBox="0 0 160 70"><path d="M24 40Q80 -8 136 40" fill="none" stroke="#151238" stroke-width="24" stroke-linecap="round"/><rect x="2" y="30" width="50" height="36" rx="13" fill="#151238"/><rect x="108" y="30" width="50" height="36" rx="13" fill="#151238"/></symbol>
+</svg>
+
+<main>
+  <section class="hero" aria-labelledby="top">
+    <button class="motion-btn" type="button" data-motion hidden><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause motion</span></button>
+    <h1 id="top"><span class="sr">Rook. Phone calls in ASL. </span><span class="wordmark big" aria-hidden="true"><span class="wl">R</span><span class="wl eye"><i></i></span><span class="wl eye"><i></i></span><span class="wl">k</span></span><span class="tag">You decide, Rook does the waiting.</span></h1>
+    <div class="hero-copy">
+      <p class="lead">Rook makes phone calls in ASL. You sign what you need. It calls, waits on hold, and speaks your replies.</p>
+      <div class="cta" data-cta>
+        <button class="btn soon" type="button" aria-disabled="true" aria-describedby="note-top"><span class="nap" aria-hidden="true"><i></i><i></i></span>Android app coming soon</button>
+        <p class="cta-note" id="note-top" data-note>Rook is still being built. This button wakes up when the app is ready.</p>
+      </div>
+    </div>
+    <div class="hero-art">
+      <p class="sr">Example call. Maya, a fictional caller, signs: Please move my dentist appointment to next week, any afternoon. Rook waits on hold. The clinic offers Tuesday at 3. Maya taps Yes. The appointment is booked.</p>
+      <div class="phone" aria-hidden="true" data-demo>
+        <div class="screen">
+          <div class="scene s-sign on">
+            <video src="media/request-hero.mp4" poster="media/request-hero.jpg" muted playsinline preload="metadata" width="560" height="512" tabindex="-1"></video>
+            <p class="pc"><b>You sign</b>Please move my dentist appointment to next week, any afternoon.</p>
+          </div>
+          <div class="scene s-hold"><p class="st">On hold</p><svg class="rook mini" viewBox="-40 0 280 262" aria-hidden="true" data-eyes><use href="#rook-body" width="200" height="262"/><path d="M156 160 Q206 160 196 116" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><path d="M44 162 Q8 176 2 208" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><g transform="translate(190 100) rotate(82) scale(0.86)"><use href="#handset" x="-80" y="-35" width="160" height="70"/></g></svg><p class="pc"><svg class="ic" aria-hidden="true"><use href="#i-camoff"/></svg>Your camera is off. Rook is waiting.</p></div>
+          <div class="scene s-ask"><p class="st">The clinic asks</p><p class="q">Tuesday at 3. OK?</p><div class="ans"><span class="yes">Yes</span><span>No</span><span>Other time</span></div><p class="pc">Sign it or tap it.</p></div>
+          <div class="scene s-done"><span class="tick"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><p class="q">Booked</p><p class="pc"><b>Tuesday at 3</b>You said yes, so Rook said yes.</p></div>
+        </div>
+      </div>
+      <svg class="rook call" viewBox="-40 0 280 262" aria-hidden="true" data-eyes><use href="#rook-body" width="200" height="262"/><path d="M156 160 Q206 160 196 116" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><path d="M44 162 Q8 176 2 208" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><g transform="translate(190 100) rotate(82) scale(0.86)"><use href="#handset" x="-80" y="-35" width="160" height="70"/></g></svg>
+      <p class="gen">Example call. Signed by a computer-generated avatar.</p>
+    </div>
+  </section>
+
+  <section class="sign wall" aria-labelledby="h-sign">
+    <div class="wrap">
+      <div class="sign-copy">
+        <h2 id="h-sign">Sign it.</h2>
+        <p class="body">This is Maya. She is a made-up caller with a very real chore: phoning the dentist.</p>
+        <p class="body">Rook turns her signing into a plan. She checks it before anyone gets a call.</p>
+      </div>
+      <figure class="clip tower">
+        <div class="clip-win"><video src="media/request.mp4" poster="media/request.jpg" muted playsinline preload="none" width="560" height="512" aria-label="Maya signs: Please move my dentist appointment to next week, any afternoon."></video></div>
+        <figcaption><span class="cap">Please move my dentist appointment to next week, any afternoon.</span><span class="gen">Signed by a computer-generated avatar</span></figcaption>
+        <button class="clip-btn" type="button" data-clip hidden><span class="t">Play clip</span></button>
+      </figure>
+      <ul class="slips" aria-label="Maya&#39;s plan">
+        <li><b>Ask for</b>Next week, any afternoon</li>
+        <li><b>OK to say</b>Her name</li>
+        <li><b>Check with Maya first</b>Everything else</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="hold wall" aria-labelledby="h-hold" data-hold>
+    <div class="stage">
+      <div class="flood" aria-hidden="true"></div>
+      <div class="hold-copy">
+        <h2 id="h-hold">Rook waits.</h2>
+        <p class="body">It gets through the phone menu and sits on hold. Your camera stays off. Go and do something nicer.</p>
+      </div>
+      <p class="clock" aria-hidden="true"><span>0</span><span>0</span><em>:</em><span>0</span><span>0</span></p>
+      <div class="pile" aria-hidden="true">
+        <svg class="rook call" viewBox="-40 0 280 262" aria-hidden="true" data-eyes><use href="#rook-body" width="200" height="262"/><path d="M156 160 Q206 160 196 116" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><path d="M44 162 Q8 176 2 208" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><g transform="translate(190 100) rotate(82) scale(0.86)"><use href="#handset" x="-80" y="-35" width="160" height="70"/></g></svg>
+        <p class="hello">Hello, dental clinic!</p><ul><li class="b1" data-at="0.060"><span>Your call is important to us.</span></li><li class="b2" data-at="0.135"><span>Please stay on the line.</span></li><li class="b3" data-at="0.210"><span>Press 2 for appointments.</span></li><li class="b4" data-at="0.285"><span>All our lines are busy.</span></li><li class="b5" data-at="0.360"><span>Still there? So are we.</span></li><li class="b6" data-at="0.435"><span>Your call is still important.</span></li><li class="b7" data-at="0.510"><span>Please hold.</span></li><li class="b8" data-at="0.585"><span>Did you know we have a website?</span></li><li class="b9" data-at="0.660"><span>Thank you for your patience.</span></li></ul>
+      </div>
+      <div class="ledge" aria-hidden="true"></div>
+      <div class="plant" aria-hidden="true">
+        <svg viewBox="0 0 160 260"><g class="grow"><path d="M80 200V40" stroke="#0B7A4B" stroke-width="9" stroke-linecap="round"/><g fill="#19C37D"><path class="leaf l1" d="M80 170Q20 170 14 120Q70 116 80 170Z"/><path class="leaf l2" d="M80 140Q140 138 146 88Q88 88 80 140Z"/><path class="leaf l3" d="M80 100Q30 98 24 54Q72 52 80 100Z"/></g><g class="leaf l4"><g fill="#FF9BD2"><circle cx="80" cy="16" r="15"/><circle cx="58" cy="32" r="15"/><circle cx="102" cy="32" r="15"/><circle cx="66" cy="56" r="15"/><circle cx="94" cy="56" r="15"/></g><circle cx="80" cy="38" r="13" fill="#FFC814"/></g></g><path d="M34 196H126L114 260H46Z" fill="#FF9BD2"/><rect x="28" y="186" width="104" height="24" rx="8" fill="#FFB9E0"/></svg>
+        <p>Maya, meanwhile</p>
+      </div>
+      <div class="answered"><p class="big">A person answered!</p><p class="body">Your phone flashes and vibrates. Rook says it is an AI assistant calling for you.</p></div>
+    </div>
+  </section>
+
+  <section class="rules wall" aria-labelledby="h-rules">
+    <div class="wrap">
+      <h2 id="h-rules">Your call, your rules.</h2>
+      <p class="body">Private details, payments and new commitments need your yes. Try it. You are Maya.</p>
+      <div class="play" data-rules data-pick="no">
+        <div class="ask"><p class="who">The clinic asks</p><p class="big">What is her date of birth?</p></div>
+        <div class="choices" role="group" aria-label="Your answer">
+          <button type="button" data-v="no" aria-pressed="true">No</button>
+          <button type="button" data-v="yes" aria-pressed="false">Share it</button>
+          <button type="button" data-v="quiet" aria-pressed="false">Say nothing</button>
+        </div>
+        <div class="reply">
+          <figure class="clip side">
+        <div class="clip-win"><video src="media/decline.mp4" poster="media/decline.jpg" muted playsinline preload="none" width="560" height="512" aria-label="Maya signs: No, I do not want to share that."></video></div>
+        <figcaption><span class="cap">No, I do not want to share that.</span><span class="gen">Signed by a computer-generated avatar</span></figcaption>
+        <button class="clip-btn" type="button" data-clip hidden><span class="t">Play clip</span></button>
+      </figure>
+          <div class="tapcard" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="says"><svg class="rook wave" viewBox="-40 0 280 262" aria-hidden="true" data-eyes><use href="#rook-body" width="200" height="262"/><g transform="translate(8 112) rotate(-82) scale(0.86)"><use href="#handset" x="-80" y="-35" width="160" height="70"/></g><path d="M44 160 Q-6 162 4 122" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><g class="waver"><path d="M156 160 Q204 148 214 96" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/></g></svg>
+          <div class="saybox" aria-live="polite"><p class="who">Rook tells the clinic</p><p class="line" data-line>&ldquo;She would rather not share that. Is there another way to find her booking?&rdquo;</p><p class="why" data-why>You said no, so Rook says no. Politely.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="back wall" aria-labelledby="h-back">
+    <div class="wrap">
+      <h2 id="h-back">They call back. You answer live.</h2>
+      <p class="body">Tuesday at 3 was booked. Then the clinic rings with an earlier time. They use their ordinary phone. You see their words in captions or in sign, your choice.</p>
+      <div class="line-up">
+        <div class="desk">
+          <p class="speech"><span class="who">The clinic</span>Monday at 10 just opened up.</p>
+          <svg class="landline" viewBox="0 0 360 290" aria-hidden="true"><path d="M76 104H284L338 246Q346 278 312 278H48Q14 278 22 246Z" fill="#1F3BFF"/><path d="M22 246Q14 278 48 278H312Q346 278 338 246L334 236H26Z" fill="#152BC4"/><rect x="104" y="74" width="34" height="42" rx="8" fill="#152BC4"/><rect x="222" y="74" width="34" height="42" rx="8" fill="#152BC4"/><circle cx="180" cy="178" r="62" fill="#fff"/><g fill="#151238"><circle cx="180" cy="134" r="9"/><circle cx="211" cy="147" r="9"/><circle cx="224" cy="178" r="9"/><circle cx="211" cy="209" r="9"/><circle cx="180" cy="222" r="9"/><circle cx="149" cy="209" r="9"/><circle cx="136" cy="178" r="9"/><circle cx="149" cy="147" r="9"/></g><circle cx="180" cy="178" r="22" fill="#FF5232"/><g class="ringer"><use href="#handset" x="40" y="-14" width="280" height="122"/></g></svg>
+        </div>
+        <svg class="cord" viewBox="0 0 520 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 L30 30L30.0 30.0L25.5 32.7L22.4 38.4L21.8 46.2L24.4 54.7L30.0 62.5L38.2 68.2L47.7 70.8L57.2 70.0L65.4 66.2L71.0 60.3L73.5 53.7L73.0 47.7L69.9 43.9L65.4 43.1L60.9 45.6L57.8 51.2L57.2 58.8L59.7 67.2L65.4 74.8L73.5 80.3L83.1 82.8L92.6 81.9L100.8 77.9L106.4 71.8L108.9 65.0L108.3 58.9L105.2 54.9L100.8 54.0L96.3 56.3L93.2 61.7L92.6 69.2L95.1 77.4L100.8 84.9L108.9 90.3L118.5 92.6L128.0 91.5L136.1 87.4L141.8 81.2L144.3 74.2L143.7 68.0L140.6 63.8L136.2 62.7L131.7 64.9L128.6 70.1L128.0 77.5L130.5 85.5L136.2 92.8L144.3 98.0L153.8 100.2L163.4 99.0L171.5 94.7L177.2 88.3L179.7 81.2L179.1 74.8L176.0 70.5L171.5 69.2L167.1 71.3L164.0 76.4L163.4 83.5L165.9 91.4L171.5 98.6L179.7 103.6L189.2 105.6L198.8 104.3L206.9 99.8L212.6 93.3L215.1 86.0L214.5 79.5L211.4 75.0L206.9 73.6L202.4 75.5L199.4 80.4L198.8 87.4L201.3 95.2L206.9 102.2L215.1 107.1L224.6 108.9L234.2 107.4L242.3 102.8L247.9 96.1L250.5 88.7L249.9 82.0L246.8 77.3L242.3 75.7L237.8 77.5L234.7 82.3L234.1 89.1L236.7 96.7L242.3 103.6L250.5 108.3L260.0 110.0L269.5 108.3L277.7 103.6L283.3 96.7L285.9 89.1L285.3 82.3L282.2 77.5L277.7 75.7L273.2 77.3L270.1 82.0L269.5 88.7L272.1 96.1L277.7 102.8L285.8 107.4L295.4 108.9L304.9 107.1L313.1 102.2L318.7 95.2L321.2 87.4L320.6 80.4L317.6 75.5L313.1 73.6L308.6 75.0L305.5 79.5L304.9 86.0L307.4 93.3L313.1 99.8L321.2 104.3L330.8 105.6L340.3 103.6L348.5 98.6L354.1 91.4L356.6 83.5L356.0 76.4L352.9 71.3L348.5 69.2L344.0 70.5L340.9 74.8L340.3 81.2L342.8 88.3L348.5 94.7L356.6 99.0L366.2 100.2L375.7 98.0L383.8 92.8L389.5 85.5L392.0 77.5L391.4 70.1L388.3 64.9L383.8 62.7L379.4 63.8L376.3 68.0L375.7 74.2L378.2 81.2L383.9 87.4L392.0 91.5L401.5 92.6L411.1 90.3L419.2 84.9L424.9 77.4L427.4 69.2L426.8 61.7L423.7 56.3L419.2 54.0L414.8 54.9L411.7 58.9L411.1 65.0L413.6 71.8L419.2 77.9L427.4 81.9L436.9 82.8L446.5 80.3L454.6 74.8L460.3 67.2L462.8 58.8L462.2 51.2L459.1 45.6L454.6 43.1L450.1 43.9L447.0 47.7L446.5 53.7L449.0 60.3L454.6 66.2L462.8 70.0L472.3 70.8L481.8 68.2L490.0 62.5L495.6 54.7L498.2 46.2L497.6 38.4L494.5 32.7L490.0 30.0L520 30"/></svg>
+        <div class="phone still"><figure class="clip ">
+        <div class="clip-win"><video src="media/monday.mp4" poster="media/monday.jpg" muted playsinline preload="none" width="560" height="512" aria-label="Maya signs: Yes, I can come on Monday morning."></video></div>
+        <figcaption><span class="cap">Yes, I can come on Monday morning.</span><span class="gen">Signed by a computer-generated avatar</span></figcaption>
+        <button class="clip-btn" type="button" data-clip hidden><span class="t">Play clip</span></button>
+      </figure></div>
+        <div class="cal"><p class="old"><s><span class="sr">Was </span>Tue 3:00</s></p><p class="new"><span class="sr">Now </span><b>Mon</b>10:00</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="errands wall" aria-labelledby="h-err">
+    <div class="wrap">
+      <h2 id="h-err"><span>Relay is great for real conversations.</span> <span class="two">This is for the <span class="nw">two-minute</span> errands.</span></h2>
+      <ul class="stickers">
+        <li>Move the dentist</li><li>Ask the bank about a fee</li><li>Nudge the landlord</li><li>Book a repair</li><li>Check a prescription</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="end wall" id="download" aria-labelledby="h-end">
+    <div class="wrap">
+      <h2 id="h-end">AI can already make your calls. <span>Rook makes sure they&rsquo;re still yours.</span></h2>
+      <div class="end-row">
+        <div class="cta" data-cta>
+        <button class="btn soon" type="button" aria-disabled="true" aria-describedby="note-end"><span class="nap" aria-hidden="true"><i></i><i></i></span>Android app coming soon</button>
+        <p class="cta-note" id="note-end" data-note>Rook is still being built. This button wakes up when the app is ready.</p>
+      </div>
+        <div class="qr" data-qr hidden></div>
+        <svg class="rook wave" viewBox="-40 0 280 262" aria-hidden="true" data-eyes><use href="#rook-body" width="200" height="262"/><g transform="translate(8 112) rotate(-82) scale(0.86)"><use href="#handset" x="-80" y="-35" width="160" height="70"/></g><path d="M44 160 Q-6 162 4 122" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/><g class="waver"><path d="M156 160 Q204 148 214 96" fill="none" stroke="#FF5232" stroke-width="17" stroke-linecap="round"/></g></svg>
+      </div>
+    </div>
+    <footer>
+      <ul><li>Made for ASL and English.</li><li>You need internet. The other person only needs a phone.</li><li>Rook cannot make emergency calls.</li></ul>
+      <p>Maya and every call on this page are examples.</p>
+      <span class="wordmark peek" aria-hidden="true"><span class="wl">R</span><span class="wl eye"><i></i></span><span class="wl eye"><i></i></span><span class="wl">k</span></span>
+    </footer>
+  </section>
+</main>
+</body>
+</html>
