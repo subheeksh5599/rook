@@ -44,7 +44,7 @@ export function rules(heard: string, plan: Plan, spoken: string[]): Decision | n
     if (keys) return { action: 'press', keys };
   }
   // Checked before "hold on", because a confirmation number must never be missed.
-  const conf = t.match(/\b(?:confirmation|reference|booking)(?: number| code)? (?:is|will be)[: ]*([a-z]{0,3}[- ]?\d[\d -]*)/i);
+  const conf = t.match(/\b(?:confirmation|reference|booking)(?: number| code)? (?:(?:is|will be)(?: the)?|and the(?= \d{3}))[: ]*([a-z]{0,3}[- ]?\d[\d -]*)/i);
   if (conf) return { action: 'finish', summary: clip(spoken.at(-1) ?? 'The call ended with a confirmation.', 200), confirmation: conf[1]!.replace(/[\s-]+$/, '').trim() };
   if (/\b(your call is important|please (hold|stay on the line)|all (of )?our .* (busy|assisting)|next available|connecting you|one moment|hold on|let me (check|look|see)|bear with me)\b/i.test(t) && !t.includes('?')) return { action: 'hold' };
   if (/\b(don'?t|do not|can'?t|cannot|won'?t) (talk|speak|deal|take calls?|accept calls?)\b.*\b(ai|robot|machine|bot|assistant|computer)|\bnot (talking|speaking) to (a |an )?(ai|robot|machine|bot)|\bstop calling\b|\bnot interested\b/i.test(t)) return { action: 'refusing' };
@@ -136,6 +136,6 @@ export async function brief(request: string, name: string, ask: Ask | null): Pro
       `Rewrite a caller's request for a phone assistant to read out. Reply with JSON: {"goal": one polite sentence about ${name} in the third person without pronouns, "questions": up to 3 short questions the business will probably ask that the request leaves open}. Do not add, change or guess any detail. Do not ask for a date of birth or payment details.`, request));
     const known = facts(`x ${request} ${name}`), said = facts(`x ${b.goal}`);
     if ([...facts(b.goal)].some(f => !known.has(f)) || [...facts(request)].some(f => !said.has(f))) return plain;
-    return { ...b, questions: b.questions.filter(q => !privateItem(q)), from: 'model' };
+    return { ...b, goal: b.goal.trim().replace(/[^.?!”"]$/, '$&.'), questions: b.questions.filter(q => !privateItem(q)), from: 'model' };
   } catch { return plain; }
 }

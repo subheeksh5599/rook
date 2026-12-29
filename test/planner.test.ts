@@ -64,3 +64,6 @@ test('a rewritten request that changes a detail is thrown away', async () => {
 test('a confirmation number is never mistaken for being put on hold', () => {
   const d = rules('Hold on, your confirmation number is 5206.', plan, []); assert.equal(d?.action, 'finish'); assert.equal((d as { confirmation: string }).confirmation, '5206');
 });
+test('"your confirmation number and the 4719" is still a confirmation, because French "est" and "et" sound the same', async () => {
+  const d = await go("Perfect, it's reserved your confirmation number and the 4719"); assert.equal(d.action === 'finish' && d.confirmation, '4719'); assert.notEqual((await go('Can I have your confirmation number and the date?')).action, 'finish');
+});

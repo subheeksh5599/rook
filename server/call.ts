@@ -19,7 +19,8 @@ export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550
 const JUNK = /model outputs?|nothing to translate|resend the captions|as an ai\b|^\W*$/i;
 export const MENU = 'Thank you for calling Maple Street Dental. This is a practice line. For appointments, press 1. For billing, press 2. To speak to someone else, press 3.';
 const AGAIN = 'Sorry, could you say that again, please?';
-const ALSO = " I'm also translating it.";
+/** When the call is translated, Rook says so. */
+const also = (s: string) => s.replace("I'm transcribing this call", "I'm transcribing and translating this call");
 const CONNECTING = 'Thank you. Please hold while I connect you.';
 const count = (s: string) => (s.match(/\d|[a-z']+/gi) ?? []).length;
 const token = () => randomBytes(24).toString('base64url');
@@ -60,7 +61,7 @@ export class Call {
     return role === 'caller' ? { ...base, plan: this.gate.plan, question: this.question && { ...this.question, leftMs: this.question.deadline - Date.now() }, draft: this.draft, opening: this.opening() } : { ...base, callerName: this.gate.plan.name };
   }
 
-  private opening() { return FIXED.open(this.gate.plan) + (this.tongue ? ALSO : ''); }
+  private opening() { const s = FIXED.open(this.gate.plan); return this.tongue ? also(s) : s; }
 
   // ---- caller ----
   /** The plan can change until the call starts. The caller sees the exact opening words. */
@@ -332,7 +333,7 @@ export class Call {
 
   /** Every spoken word goes through here, and through the gate. */
   private say(line: Line) {
-    const text = this.gate.allow(line) + (this.tongue && line.kind === 'fixed' && (line.id === 'open' || line.id === 'inbound') ? ALSO : '');
+    const said = this.gate.allow(line), text = this.tongue && line.kind === 'fixed' ? also(said) : said;
     if (this.tongue) return this.sayTheirs(this.tongue, line, text);
     if (this.last) this.last.open = false;
     const audio = this.voice.prepare(text);

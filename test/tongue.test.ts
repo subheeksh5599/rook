@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Call, type Out } from '../server/call.ts';
-import { agree, byHand } from '../server/spanish.ts';
+import { byHand, LANGUAGES } from '../server/phrases.ts';
+
+const es = (t: string, p: Plan) => byHand('es', t, p), fr = (t: string, p: Plan) => byHand('fr', t, p), agree = LANGUAGES.es!.agree;
+import type { Plan } from '../server/gate.ts';
 import { changed, clock, LANGS, Tongue } from '../server/tongue.ts';
 import { plan } from './plan.ts';
 
@@ -15,7 +18,7 @@ function setup(translate: (t: string, from: string, to: string) => Promise<strin
 }
 
 test('a whole question in Spanish: she reads English, they hear Spanish', async () => {
-  const { c, caller, voices } = setup(); await wait(); assert.match(voices()[0]!, /de parte de Maya Lee.*inteligencia artificial.*traduzco/);
+  const { c, caller, voices } = setup(); await wait(); assert.match(voices()[0]!, /inteligencia artificial.*de parte de Maya Lee.*traduzco/);
   c.typed(PAIRS[0]![0]); await wait(); const q = caller.findLast(m => m.type === 'question')!; assert.equal(q.short, 'Tuesday 3 PM. OK?');
   const said = caller.findLast(m => m.type === 'said' && m.who === 'clinic')!; assert.equal(said.theirs, PAIRS[0]![0]);
   c.choose('Yes, Tuesday 3 PM works for me.', 'tap', String(q.id)); await wait(); assert.equal(voices().at(-1), PAIRS[1]![0]); c.dispose();
@@ -39,15 +42,25 @@ test('every language says it is an AI and that the call is transcribed and trans
 });
 test('with a dentist Rook says usted, with Mum it says tú, and she is never made a man', () => {
   const office = { ...plan, gender: 'f' as const }, mum = { ...office, talk: true };
-  assert.equal(byHand('Yes, please book that for me.', office), 'Sí, resérvela, por favor.'); assert.equal(byHand('Yes, please book that for me.', mum), 'Sí, resérvala, por favor.');
-  assert.equal(byHand('Thank you for your help. Goodbye.', office), 'Gracias por su ayuda. Adiós.'); assert.equal(byHand('Sorry, I am busy on Sunday.', mum), 'Lo siento, estoy ocupada el domingo.');
-  assert.equal(byHand('Sorry, I am busy on Sunday.', plan), 'Lo siento, el domingo no puedo.'); assert.equal(agree('Estoy muy cansado y soy alérgico. Estoy trabajando.', 'f'), 'Estoy muy cansada y soy alérgica. Estoy trabajando.'); assert.equal(agree('Estoy cansado.'), 'Estoy cansado.');
+  assert.equal(es('Yes, please book that for me.', office), 'Sí, resérvela, por favor.'); assert.equal(es('Yes, please book that for me.', mum), 'Sí, resérvala, por favor.');
+  assert.equal(es('Thank you for your help. Goodbye.', office), 'Gracias por su ayuda. Adiós.'); assert.equal(es('Sorry, I am busy on Sunday.', mum), 'Lo siento, estoy ocupada el domingo.');
+  assert.equal(es('Sorry, I am busy on Sunday.', plan), 'Lo siento, el domingo no puedo.'); assert.equal(agree('Estoy muy cansado y soy alérgico. Estoy trabajando.', 'f'), 'Estoy muy cansada y soy alérgica. Estoy trabajando.'); assert.equal(agree('Estoy cansado.', undefined), 'Estoy cansado.');
 });
 test('times are said the way people say them', () => {
-  assert.equal(byHand('Yes, Tuesday 3 PM works for me.', plan), 'Sí, el martes a las 3 de la tarde me viene bien.'); assert.equal(byHand('Wednesday 1 PM works.', plan), 'El miércoles a la 1 de la tarde me viene bien.');
-  assert.equal(byHand('Yes, Friday 10:30 AM works for me.', plan), 'Sí, el viernes a las 10:30 de la mañana me viene bien.'); assert.equal(byHand("I can't come on Monday.", plan), 'El lunes no puedo.'); assert.equal(byHand('Yes, June 4 works for me.', plan), null);
+  assert.equal(es('Yes, Tuesday 3 PM works for me.', plan), 'Sí, el martes a las 3 de la tarde me viene bien.'); assert.equal(es('Wednesday 1 PM works.', plan), 'El miércoles a la 1 de la tarde me viene bien.');
+  assert.equal(es('Yes, Friday 10:30 AM works for me.', plan), 'Sí, el viernes a las 10:30 de la mañana me viene bien.'); assert.equal(es("I can't come on Monday.", plan), 'El lunes no puedo.'); assert.equal(es('Yes, June 4 works for me.', plan), null);
 });
 test('a line nobody wrote by hand is still translated politely, without the greeting', async () => {
-  const asked: string[] = [], t = new Tongue('es', async (s, from) => { asked.push(s); return from === 'es' ? 'Can you send me an email?' : 'Estimado señor o señora, ¿puede enviarme un correo?'; }); t.plan = plan;
-  assert.equal((await t.out('Can you send me an email?')).text, '¿Puede enviarme un correo?'); assert.match(asked[0]!, /^Dear Sir or Madam/);
+  const asked: string[] = [], t = new Tongue('es', async (s, from) => { asked.push(s); return from === 'es' ? 'Dear Sir or Madam, can you send me an email?' : 'Estimado señor o señora, ¿puede enviarme un correo?'; }); t.plan = plan;
+  const s = await t.out('Can you send me an email?'); assert.equal(s.text, '¿Puede enviarme un correo?'); assert.equal(s.back, 'Can you send me an email?'); assert.match(asked[0]!, /^Dear Sir or Madam/); assert.match(asked[1]!, /^Estimado señor o señora/);
+});
+test('a casual word in a polite call is pointed out before it is spoken', async () => {
+  const t = new Tongue('es', async (_s, from) => (from === 'es' ? 'Dear Sir or Madam, can you call me?' : 'Estimado señor o señora, ¿me puedes llamar?')); t.plan = plan; assert.match((await t.out('Can you call me?')).warning!, /casual/);
+  const m = new Tongue('es', async (_s, from) => (from === 'es' ? 'Can you call me?' : '¿Me puedes llamar?')); m.plan = { ...plan, talk: true }; assert.equal((await m.out('Can you call me?')).warning, null);
+});
+test('French is polite with a dentist, casual with Mum, and says times the French way', () => {
+  const office = { ...plan, gender: 'f' as const }, mum = { ...office, talk: true };
+  assert.equal(fr('Yes, Tuesday 3 PM works for me.', office), 'Oui, mardi à 15 h me convient.'); assert.equal(fr('Yes, Friday 10:30 AM works for me.', office), 'Oui, vendredi à 10 h 30 me convient.'); assert.equal(fr("I can't come on Monday.", office), 'Je ne peux pas lundi.');
+  assert.equal(fr('Thank you for your help. Goodbye.', office), 'Merci pour votre aide. Au revoir.'); assert.equal(fr('Thank you for your help. Goodbye.', mum), 'Merci pour ton aide. Au revoir.'); assert.equal(fr('Sorry, I am busy on Sunday.', mum), 'Désolée, je suis occupée dimanche.');
+  assert.equal(LANGUAGES.fr!.agree('Je suis fatigué et je ne suis pas prêt.', 'f'), 'Je suis fatiguée et je ne suis pas prête.');
 });

@@ -25,7 +25,7 @@ test('one errand: menu, hold, private question refused, time approved, confirmat
   c.start(); assert.equal(c.state, 'menu');
   c.heard(MENU); await wait(10); await c.idle(); assert.equal(c.state, 'hold');
   await wait(80); assert.equal(c.state, 'ringing');
-  c.pickUp(); assert.match(voiced()[0]!, /Maya Lee.*AI assistant/);
+  c.pickUp(); assert.match(voiced()[0]!, /AI assistant.*Maya Lee/);
   await say(c, 'Can I have her date of birth?'); assert.equal(c.state, 'your_turn'); assert.match(voiced().at(-1)!, /checking with Maya/);
   c.choose(c.question!.options[0]!, 'tap', c.question!.id); assert.match(voiced().at(-1)!, /rather not share/);
   await say(c, 'No problem. We have Tuesday at 3 PM. Would that work?');
@@ -68,7 +68,7 @@ test('a refusal gets one more try, then a polite end', async () => {
 test('when they call back, the caller hears about it and answers live', async () => {
   const { c, voiced } = live(); await say(c, 'Your confirmation number is 4719.'); assert.equal(c.state, 'done');
   c.callBack(); assert.equal(c.state, 'incoming'); await say(c, 'Hello?'); assert.equal(c.state, 'incoming');
-  c.accept(); assert.match(voiced().at(-1)!, /you've reached Maya Lee/);
+  c.accept(); assert.match(voiced().at(-1)!, /AI assistant for Maya Lee/);
   await say(c, 'Monday at 10 AM just opened up. Would you like it?'); assert.equal(c.question!.short, 'Monday 10 AM. OK?');
   c.signed('Yes, I can come on Monday morning.'); c.confirm((c.snapshot('caller').draft as { id: string }).id);
   assert.equal(voiced().at(-1), 'Yes, I can come on Monday morning.');
@@ -134,7 +134,7 @@ test('if the reader is down, the slower reading takes over', async () => {
 });
 test('in a chat every line goes to the caller and nothing ends it but a person', async () => {
   const { c, talk, voiced } = reading(['How are you, love?', 'Your booking is 12.', 'Okay, great.'], 5, { talk: true, goal: 'I wanted to say hello.' });
-  assert.match(voiced()[0]!, /AI assistant.*transcribe.*I wanted to say hello/); talk(); await wait(20); await c.idle(); assert.equal(c.question!.heard, 'How are you, love?');
+  assert.match(voiced()[0]!, /AI assistant.*transcribing.*I wanted to say hello/); talk(); await wait(20); await c.idle(); assert.equal(c.question!.heard, 'How are you, love?');
   c.choose("I'm good, thanks!", 'type', null); assert.equal(voiced().at(-1), "I'm good, thanks!"); talk(); await wait(20); await c.idle(); assert.equal(c.state, 'your_turn');
   c.choose('Thanks!', 'type', null); talk(); await wait(20); await c.idle(); assert.equal(c.state, 'live'); assert.equal(voiced().length, 3);
 });

@@ -12,8 +12,8 @@ export type Line =
   | { kind: 'approved'; approvalId: string };
 
 export const FIXED = {
-  open: (p: Plan) => p.talk ? `Hi, this is a call from ${p.name}. ${p.sayDeaf ? `${p.name.split(' ')[0]} is Deaf and is talking to you in sign language. ` : ''}I'm an AI assistant. I'll speak the words and transcribe this call. ${p.goal}` : `Hi, I'm calling for ${p.name}${p.sayDeaf ? ', who is Deaf' : ''}. ${p.goal} I'm an AI assistant. ${p.name.split(' ')[0]} will answer your questions ${p.sayDeaf ? 'in sign language' : 'through me'}, so there may be short pauses. I'm transcribing this call.`,
-  inbound: (p: Plan) => `Hi, you've reached ${p.name}. ${p.sayDeaf ? `${p.name.split(' ')[0]} is Deaf and answers in sign language. ` : ''}I'm an AI assistant. I'll speak the replies and transcribe this call. Go ahead.`,
+  open: (p: Plan) => { const who = `${p.name}${p.sayDeaf ? ', who is Deaf' : ''}`; return p.talk ? `Hi, I'm an AI assistant speaking for ${who}. I'm transcribing this call. ${p.goal}` : `Hi, I'm an AI assistant calling for ${who}. ${p.goal} I'm transcribing this call, and there may be short pauses.`; },
+  inbound: (p: Plan) => `Hi, this is the AI assistant for ${p.name}${p.sayDeaf ? ', who is Deaf' : ''}. I'm transcribing this call. Go ahead.`,
   checking: (p: Plan) => `One moment, I'm checking with ${p.name.split(' ')[0]}.`,
   waiting: () => 'Still here. Thanks for waiting.',
   repeat: () => 'Sorry, could you say that again?',
