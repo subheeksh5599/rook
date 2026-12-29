@@ -5,12 +5,13 @@ import { conflict, facts, joinDigits, mismatch } from './facts.ts';
 import { decide, menuKey, rules, type Ask, type Decision } from './planner.ts';
 import type { Read } from './reader.ts';
 import type { Voice } from './signspeak.ts';
+import type { Said, Tongue } from './tongue.ts';
 
 export type State = 'plan' | 'menu' | 'hold' | 'ringing' | 'live' | 'your_turn' | 'incoming' | 'done' | 'refused' | 'followup';
 export type Role = 'caller' | 'clinic';
 export type Out = Record<string, unknown> & { type: string };
 type Question = { id: string; heard: string; short: string; options: string[]; item: string | null; deadline: number; unsure: string | null };
-type Entry = { at: number; who: 'rook' | 'clinic' | 'line' | 'system'; text: string; approvalId?: string; kind?: Line['kind'] };
+type Entry = { at: number; who: 'rook' | 'clinic' | 'line' | 'system'; text: string; theirs?: string; approvalId?: string; kind?: Line['kind'] };
 export type Timing = { answerMs: number; nudgeMs: number; settleMs: number; recheckMs: number; holdMs: number; menuRepeatMs: number; joinMs: number };
 export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550, recheckMs: 1500, holdMs: 12_000, menuRepeatMs: 14_000, joinMs: 1500 };
 
@@ -18,6 +19,7 @@ export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550
 const JUNK = /model outputs?|nothing to translate|resend the captions|as an ai\b|^\W*$/i;
 export const MENU = 'Thank you for calling Maple Street Dental. This is a practice line. For appointments, press 1. For billing, press 2. To speak to someone else, press 3.';
 const AGAIN = 'Sorry, could you say that again, please?';
+const ALSO = " I'm also translating it.";
 const CONNECTING = 'Thank you. Please hold while I connect you.';
 const count = (s: string) => (s.match(/\d|[a-z']+/gi) ?? []).length;
 const token = () => randomBytes(24).toString('base64url');
@@ -36,7 +38,7 @@ export class Call {
 
   private voice: Voice; private ask: Ask | null; private emit: (to: Role, msg: Out) => void; private t: Timing;
   private withMenu: boolean; private inbound = false; private refusals = 0;
-  private draft: { id: string; text: string; warning: string | null } | null = null;
+  private draft: { id: string; text: string; warning: string | null; theirs?: string; back?: string } | null = null;
   private heardParts: string[] = []; private speaking = false;
   private transcribe: ((pcm: Buffer) => Promise<string>) | undefined; private audio: Buffer[] = []; private rechecked = false; private talked = false;
   private read: Read | null; private turnNo = 0; private menuPlays = 0;
@@ -44,27 +46,35 @@ export class Call {
   private last: { end: number; pcm: Buffer; text: string | null; live: string; entry: Entry | null; open: boolean } | null = null;
   private timers = new Map<string, NodeJS.Timeout>();
   private queue: Promise<void> = Promise.resolve();
+  /** Set when the other person speaks another language. */
+  private tongue: Tongue | null; private spoken: Promise<void> = Promise.resolve(); private seen: string | null = null;
 
-  constructor(plan: Plan, opts: { voice: Voice; ask: Ask | null; emit: (to: Role, msg: Out) => void; withMenu: boolean; transcribe?: Read; read?: Read | null; timing?: Partial<Timing> }) {
+  constructor(plan: Plan, opts: { voice: Voice; ask: Ask | null; emit: (to: Role, msg: Out) => void; withMenu: boolean; transcribe?: Read; read?: Read | null; timing?: Partial<Timing>; tongue?: Tongue | null }) {
+    this.tongue = opts.tongue ?? null;
     this.transcribe = opts.transcribe; this.read = opts.read ?? null;
     this.gate = new Gate(plan); this.voice = opts.voice; this.ask = opts.ask; this.emit = opts.emit; this.withMenu = opts.withMenu; this.t = { ...TIMING, ...opts.timing };
   }
 
   snapshot(role: Role): Out {
-    const base = { type: 'snapshot', id: this.id, state: this.state, inbound: this.inbound, transcript: this.record.map(({ at, who, text }) => ({ at, who, text })), result: this.result };
+    const base = { type: 'snapshot', id: this.id, state: this.state, inbound: this.inbound, lang: this.tongue?.lang ?? null, transcript: this.record.map(e => ({ at: e.at, who: e.who, text: role === 'clinic' ? e.theirs ?? e.text : e.text, ...(e.theirs && role === 'caller' ? { theirs: e.theirs } : {}) })), result: this.result };
     return role === 'caller' ? { ...base, plan: this.gate.plan, question: this.question && { ...this.question, leftMs: this.question.deadline - Date.now() }, draft: this.draft, opening: this.opening() } : { ...base, callerName: this.gate.plan.name };
   }
 
-  private opening() { return FIXED.open(this.gate.plan); }
+  private opening() { return FIXED.open(this.gate.plan) + (this.tongue ? ALSO : ''); }
 
   // ---- caller ----
   /** The plan can change until the call starts. The caller sees the exact opening words. */
-  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); this.after('opening', 500, () => this.openingAudio()); }
+  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); this.after('opening', 500, () => { if (this.tongue) this.translateOpening(this.tongue); else this.openingAudio(); }); }
+  private translateOpening(t: Tongue) {
+    const goal = this.gate.plan.goal;
+    Promise.all([t.fixed('open', this.gate.plan), t.out(goal)]).then(([theirs, s]) => { if (goal === this.gate.plan.goal) this.emit('caller', { type: 'plan', opening: this.opening(), theirs, back: s.back, warning: s.warning }); })
+      .catch(e => { console.error('translate', this.id, e instanceof Error ? e.message : e); this.emit('caller', { type: 'plan', opening: this.opening(), warning: 'Rook could not translate this yet. Change it a little, or try again.' }); });
+  }
   /** Makes the opening words ahead of time, so nobody picks up to silence. */
   openingAudio() { return this.voice.prepare(this.gate.allow({ kind: 'fixed', id: 'open' })); }
   start() {
     if (this.state !== 'plan') return;
-    for (const id of ['open', 'checking', 'waiting', 'followup', 'bye'] as FixedId[]) this.voice.prepare(this.gate.allow({ kind: 'fixed', id }));
+    if (!this.tongue) for (const id of ['open', 'checking', 'waiting', 'followup', 'bye'] as FixedId[]) this.voice.prepare(this.gate.allow({ kind: 'fixed', id }));
     this.log('system', 'Caller approved the plan and started the call.');
     if (this.withMenu) { this.setState('menu'); this.playMenu(); } else this.setState('ringing');
   }
@@ -80,12 +90,16 @@ export class Call {
     const clean = text.trim();
     if (JUNK.test(clean)) { this.draft = null; this.emit('caller', { type: 'unreadable' }); return; }
     this.draft = { id: randomUUID(), text: clean, warning: this.question ? mismatch(clean, this.question.heard) : null };
-    this.voice.prepare(clean);
     this.emit('caller', { type: 'draft', ...this.draft });
+    if (this.tongue) this.showMeaning(this.tongue, this.draft); else this.voice.prepare(clean);
   }
   confirm(draftId: string) {
     if (!this.draft || this.draft.id !== draftId || !this.canAnswer()) return;
     this.answer(this.draft.text, 'sign');
+  }
+  /** Adds what the other person will hear to the answer being checked. */
+  private showMeaning(t: Tongue, d: { id: string; text: string; warning: string | null }) {
+    t.out(d.text).then(s => { if (this.draft?.id !== d.id) return; this.seen = d.text; this.draft = { ...d, warning: d.warning ?? s.warning, theirs: s.text, back: s.back }; this.emit('caller', { type: 'draft', ...this.draft }); }).catch(() => {});
   }
   discard() { this.draft = null; this.emit('caller', { type: 'draft.cleared' }); }
   /** A tapped or typed answer is approved as shown. */
@@ -102,12 +116,13 @@ export class Call {
   }
   callBack() {
     if (this.state !== 'done' && this.state !== 'followup') return;
-    this.voice.prepare(this.gate.allow({ kind: 'fixed', id: 'inbound' }));
+    if (!this.tongue) this.voice.prepare(this.gate.allow({ kind: 'fixed', id: 'inbound' }));
     this.result = null; this.refusals = 0; this.setState('incoming');
   }
   speech(on: boolean) {
     this.speaking = on;
     this.emit('caller', { type: 'clinic.speech', on });
+    if (this.tongue) { this.talked = true; return; } // their browser sends the words
     if (on) {
       const l = this.last, join = this.read && l && (l.text === null || (l.open && Date.now() - l.end < this.t.joinMs));
       this.talked = true; this.rechecked = false; this.turnNo++; this.audio = join ? [l.pcm] : []; this.heardParts = join && l.live ? [l.live] : [];
@@ -131,7 +146,18 @@ export class Call {
   }
   /** More words are on the way, so do not answer half a sentence. */
   hearing() { if (this.read && this.listening()) return; if (this.heardParts.length) this.after('settle', 2500, () => this.flush()); }
-  typed(text: string) { if (this.state === 'live' || this.state === 'your_turn' || (this.state === 'hold' && this.personOn)) this.handle(text.trim()); }
+  typed(text: string) { if (this.tongue) return this.foreign(this.tongue, text.trim()); if (this.state === 'live' || this.state === 'your_turn' || (this.state === 'hold' && this.personOn)) this.handle(text.trim()); }
+
+  /** Words in their language. The caller gets the English, with the original kept beside it. */
+  private foreign(t: Tongue, theirs: string) {
+    if (!this.listening() || !theirs) return;
+    const english = t.in(theirs); english.catch(() => {});
+    this.queue = this.queue.then(async () => {
+      const e = await english; if (!this.listening()) return;
+      this.log(this.state === 'hold' && !this.personOn ? 'line' : 'clinic', e.text, theirs);
+      await this.react(e.text); if (e.unsure && this.question?.heard === e.text) { this.unsure(e.unsure); }
+    }).catch(e => { console.error('translate', this.id, e instanceof Error ? e.message : e); this.log('system', 'Rook could not translate their last words.'); if (this.listening()) this.say({ kind: 'fixed', id: 'repeat' }); });
+  }
 
   hangUp(by: Role) {
     if (['done', 'refused', 'followup', 'plan'].includes(this.state)) return;
@@ -153,9 +179,21 @@ export class Call {
   private lastApproved() { return [...this.gate.approvals.values()].filter(a => a.usedAt).at(-1)?.text ?? null; }
 
   private answer(text: string, via: 'sign' | 'tap' | 'type') {
+    if (this.tongue && this.seen !== text.trim()) return this.checkFirst(this.tongue, text.trim(), via);
+    this.seen = null;
     const a = this.gate.approve(text, via, this.question?.heard ?? null);
     this.draft = null; this.clearQuestion(); this.setState('live');
     this.say({ kind: 'approved', approvalId: a.id });
+  }
+
+  /** Nothing is spoken in another language until its meaning has been compared. If a detail changed, the caller decides. */
+  private checkFirst(t: Tongue, text: string, via: 'sign' | 'tap' | 'type') {
+    const q = this.question?.id;
+    t.out(text).then(s => {
+      if (!this.canAnswer() || q !== this.question?.id) return; this.seen = text;
+      if (!s.warning) return this.answer(text, via);
+      this.draft = { id: randomUUID(), text, warning: s.warning, theirs: s.text, back: s.back }; this.emit('caller', { type: 'draft', ...this.draft });
+    }).catch(e => { console.error('translate', this.id, e instanceof Error ? e.message : e); this.emit('caller', { type: 'error', message: 'Rook could not translate that. Please try again.' }); });
   }
 
   /** Reads exactly what they said between starting and stopping, so nothing from the hold line gets in. */
@@ -182,7 +220,7 @@ export class Call {
   private unsure(split: string) {
     if (!this.question) return;
     const ask = 'Sorry, could you repeat the day and time, please?';
-    this.question = { ...this.question, unsure: split, options: [ask, ...this.question.options.filter(o => o !== AGAIN)] }; this.voice.prepare(ask); this.showQuestion();
+    this.question = { ...this.question, unsure: split, options: [ask, ...this.question.options.filter(o => o !== AGAIN)] }; this.warm([ask]); this.showQuestion();
   }
 
   private settle() {
@@ -241,6 +279,8 @@ export class Call {
     const d = await decide(text, this.gate.plan, heard, spoken, from === 'hold' ? null : this.ask);
     if (this.state !== from && !(this.direct && this.state === 'your_turn')) return;
     if (from === 'hold') { if (!this.personOn || d.action === 'hold') return; this.setState('live'); }
+    // A line Rook would say from the plan is checked too, and goes to the caller if a detail changed.
+    if (this.tongue && d.action === 'answer') { const s: Said | null = await this.tongue.out(d.text).catch(() => null); if (this.state !== from && this.state !== 'live') return; if (!s || s.warning) return this.turn({ action: 'ask', short: text, options: [d.text, AGAIN] }, text); }
     this.act(d, text);
   }
 
@@ -272,7 +312,7 @@ export class Call {
     this.draft = null;
     this.question = { id: randomUUID(), heard, short: d.short, options: d.options, item: d.item ?? null, deadline: Date.now() + this.t.answerMs * (this.direct ? 2 : 1), unsure: null };
     this.setState('your_turn');
-    for (const o of d.options) this.voice.prepare(o);
+    this.warm(d.options);
     this.showQuestion();
     this.after('nudge', this.direct ? 5000 : this.t.nudgeMs, () => { if (this.state === 'your_turn') this.say({ kind: 'fixed', id: this.direct ? 'checking' : 'waiting' }); });
     this.after('answer', this.t.answerMs * (this.direct ? 2 : 1), () => {
@@ -283,6 +323,7 @@ export class Call {
     });
   }
 
+  private warm(lines: string[]) { for (const l of lines) if (this.tongue) this.tongue.out(l).catch(() => {}); else this.voice.prepare(l); }
   private showQuestion() { if (this.question) this.emit('caller', { type: 'question', ...this.question, leftMs: this.question.deadline - Date.now() }); }
   private clearQuestion() {
     for (const k of ['nudge', 'answer']) { clearTimeout(this.timers.get(k)); this.timers.delete(k); }
@@ -291,7 +332,9 @@ export class Call {
 
   /** Every spoken word goes through here, and through the gate. */
   private say(line: Line) {
-    const text = this.gate.allow(line); if (this.last) this.last.open = false;
+    const text = this.gate.allow(line) + (this.tongue && line.kind === 'fixed' && (line.id === 'open' || line.id === 'inbound') ? ALSO : '');
+    if (this.tongue) return this.sayTheirs(this.tongue, line, text);
+    if (this.last) this.last.open = false;
     const audio = this.voice.prepare(text);
     const approvalId = line.kind === 'approved' ? line.approvalId : undefined;
     this.record.push({ at: Date.now(), who: 'rook', text, kind: line.kind, ...(approvalId ? { approvalId } : {}) });
@@ -299,9 +342,19 @@ export class Call {
     this.emit('clinic', msg); this.emit('caller', { ...msg, approvalId });
   }
 
-  private log(who: Entry['who'], text: string): Entry {
-    const e: Entry = { at: Date.now(), who, text }; this.record.push(e);
-    for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'said', ...e });
+  /** Same words, their language, spoken by their own browser. Lines stay in order. */
+  private sayTheirs(t: Tongue, line: Line, text: string) {
+    const approvalId = line.kind === 'approved' ? line.approvalId : undefined, e: Entry = { at: Date.now(), who: 'rook', text, kind: line.kind, ...(approvalId ? { approvalId } : {}) }; this.record.push(e);
+    const made = line.kind === 'fixed' ? t.fixed(line.id, this.gate.plan) : t.out(text).then(s => s.text); made.catch(() => {});
+    this.spoken = this.spoken.then(async () => {
+      e.theirs = await made; const msg = { type: 'voice', kind: line.kind, lang: t.lang };
+      this.emit('clinic', { ...msg, text: e.theirs }); this.emit('caller', { ...msg, text, theirs: e.theirs, approvalId });
+    }).catch(err => { console.error('translate', this.id, err instanceof Error ? err.message : err); this.emit('caller', { type: 'error', message: 'Rook could not translate that line, so it was not spoken.' }); });
+  }
+
+  private log(who: Entry['who'], text: string, theirs?: string): Entry {
+    const e: Entry = { at: Date.now(), who, text, ...(theirs ? { theirs } : {}) }; this.record.push(e);
+    this.emit('caller', { type: 'said', ...e }); this.emit('clinic', { type: 'said', ...e, text: theirs ?? text });
     return e;
   }
   private setState(s: State) {

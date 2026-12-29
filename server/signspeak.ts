@@ -44,6 +44,10 @@ export function voice(key: string, max = 300): Voice {
   };
 }
 
+/** Translates one line of the call. */
+export const translator = (key: string) => async (text: string, from: string, to: string): Promise<string> =>
+  (await (await call(key, '/text/translations', { text, source_language: from, target_language: to })).json() as { text: string }).text;
+
 /** Slower but steadier than the live session. Used when the live text is missing or too short. */
 export function transcriber(key: string) {
   return async (pcm: Buffer): Promise<string> => {
