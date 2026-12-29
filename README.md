@@ -258,7 +258,7 @@ sequenceDiagram
 
 ## Limitations
 
-- If the signing connection drops, Rook says so and reconnects by itself. In our forced drops it took about 3 seconds. Typing and tapping keep working meanwhile.
+- If the signing connection drops, Rook says so and reconnects by itself. In our two forced drops it was back in roughly 3 to 10 seconds. Typing and tapping keep working meanwhile.
 - IRIS often left out "Mom" when our avatar signed it, so check your first words before the call starts. You can edit them.
 - Recognition will make mistakes. Names, numbers, dates, prices and "not" are checked before they are spoken.
 - Someone may still hang up on an AI assistant.
