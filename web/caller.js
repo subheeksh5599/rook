@@ -106,7 +106,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     plan: () => [
       h('h1', {}, 'Check this before Rook calls'),
       S.signed && h('p', { class: 'fine' }, `Rook understood: “${S.signed}”`),
-      S.lang === 'es' && !S.phone && field('Spanish words change for women and men. Talk about me as', h('select', { onchange: e => { S.gender = e.target.value; later(); } }, [['', 'I’d rather not say'], ['f', 'A woman'], ['m', 'A man']].map(([v, t]) => h('option', { value: v, selected: S.gender === v }, t)))),
+      S.lang && !S.phone && field(`${tongue()} words change for women and men. Talk about me as`, h('select', { onchange: e => { S.gender = e.target.value; later(); } }, [['', 'I’d rather not say'], ['f', 'A woman'], ['m', 'A man']].map(([v, t]) => h('option', { value: v, selected: S.gender === v }, t)))),
       field(S.talk ? 'Your first words' : 'What Rook will ask for', h('textarea', { rows: 3, maxLength: 300, value: S.goal, oninput: e => { S.goal = e.target.value; later(); } })),
       h('div', { class: 'opening' }, h('p', { class: 'lab' }, 'They will hear'), h('p', { 'data-opening': true }, S.opening ?? ''), S.lang && !S.phone && h('div', { 'data-theirs': true }, translated())),
       !S.talk && field('Anything else Rook may tell them', h('input', { value: S.notes, maxLength: 500, placeholder: 'Not Wednesday', oninput: e => { S.notes = e.target.value; later(); } })),

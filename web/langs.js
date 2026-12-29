@@ -14,6 +14,6 @@ export async function speak(text, lang) {
   const rank = v => { const i = order.indexOf(v.lang.replace('_', '-')); return (i < 0 ? 50 : i * 2) + (v.localService ? 0 : 1) + (novelty.test(v.name) ? 20 : 0); }; // the right accent first, then a voice that works offline
   const voice = fits.sort((a, b) => rank(a) - rank(b))[0];
   if (!voice) throw new Error('no voice');
-  await new Promise(r => { const u = new SpeechSynthesisUtterance(text); u.lang = voice.lang; u.voice = voice; u.onend = u.onerror = r; speak.now = u; s.speak(u); setTimeout(r, 4000 + text.length * 130); }); // some browsers never report the end
+  await new Promise(r => { const u = new SpeechSynthesisUtterance(text); u.lang = voice.lang; u.rate = 1.1; u.voice = voice; u.onend = u.onerror = r; speak.now = u; s.speak(u); setTimeout(r, 4000 + text.length * 130); }); // some browsers never report the end
 }
 export const hush = () => speechSynthesis.cancel();
