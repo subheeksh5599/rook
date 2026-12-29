@@ -1,0 +1,275 @@
+// One phone call: its state, its questions and its record.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Gate, Refused, type FixedId, type Line, type Plan } from './gate.ts';
+import { conflict, facts, mismatch } from './facts.ts';
+import { decide, rules, type Ask, type Decision } from './planner.ts';
+import type { Voice } from './signspeak.ts';
+
+export type State = 'plan' | 'menu' | 'hold' | 'ringing' | 'live' | 'your_turn' | 'incoming' | 'done' | 'refused' | 'followup';
+export type Role = 'caller' | 'clinic';
+export type Out = Record<string, unknown> & { type: string };
+type Question = { id: string; heard: string; short: string; options: string[]; item: string | null; deadline: number; unsure: string | null };
+type Entry = { at: number; who: 'rook' | 'clinic' | 'line' | 'system'; text: string; approvalId?: string; kind?: Line['kind'] };
+export type Timing = { answerMs: number; nudgeMs: number; settleMs: number; recheckMs: number; holdMs: number; menuRepeatMs: number };
+export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550, recheckMs: 1500, holdMs: 12_000, menuRepeatMs: 14_000 };
+
+// Recognition sometimes returns a service message in place of a translation.
+const JUNK = /model outputs?|nothing to translate|resend the captions|as an ai\b|^\W*$/i;
+export const MENU = 'Thank you for calling Maple Street Dental. This is a practice line. For appointments, press 1. For billing, press 2. To speak to someone else, press 3.';
+const CONNECTING = 'Thank you. Please hold while I connect you.';
+const count = (s: string) => (s.match(/\d|[a-z']+/gi) ?? []).length;
+const token = () => randomBytes(24).toString('base64url');
+
+export class Call {
+  readonly id = randomUUID();
+  readonly tokens: Record<Role, string> = { caller: token(), clinic: token() };
+  readonly createdAt = Date.now();
+  readonly gate: Gate;
+  readonly record: Entry[] = [];
+  state: State = 'plan';
+  sessions = 0;
+  question: Question | null = null;
+  result: { approved: string | null; confirmation: string | null; summary: string } | null = null;
+  touchedAt = Date.now();
+
+  private voice: Voice; private ask: Ask | null; private emit: (to: Role, msg: Out) => void; private t: Timing;
+  private withMenu: boolean; private inbound = false; private refusals = 0;
+  private draft: { id: string; text: string; warning: string | null } | null = null;
+  private heardParts: string[] = []; private speaking = false;
+  private transcribe: ((pcm: Buffer) => Promise<string>) | undefined; private audio: Buffer[] = []; private rechecked = false; private talked = false;
+  private timers = new Map<string, NodeJS.Timeout>();
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(plan: Plan, opts: { voice: Voice; ask: Ask | null; emit: (to: Role, msg: Out) => void; withMenu: boolean; transcribe?: (pcm: Buffer) => Promise<string>; timing?: Partial<Timing> }) {
+    this.transcribe = opts.transcribe;
+    this.gate = new Gate(plan); this.voice = opts.voice; this.ask = opts.ask; this.emit = opts.emit; this.withMenu = opts.withMenu; this.t = { ...TIMING, ...opts.timing };
+  }
+
+  snapshot(role: Role): Out {
+    const base = { type: 'snapshot', id: this.id, state: this.state, inbound: this.inbound, transcript: this.record.map(({ at, who, text }) => ({ at, who, text })), result: this.result };
+    return role === 'caller' ? { ...base, plan: this.gate.plan, question: this.question, draft: this.draft } : { ...base, callerName: this.gate.plan.name };
+  }
+
+  // ---- caller ----
+  start() {
+    if (this.state !== 'plan') return;
+    for (const id of ['open', 'checking', 'waiting', 'followup', 'bye'] as FixedId[]) this.voice.prepare(this.gate.allow({ kind: 'fixed', id }));
+    this.log('system', 'Caller approved the plan and started the call.');
+    if (this.withMenu) { this.setState('menu'); this.playMenu(); } else this.setState('ringing');
+  }
+  accept() {
+    if (this.state !== 'incoming') return;
+    this.inbound = true; this.setState('live'); this.say({ kind: 'fixed', id: 'inbound' });
+  }
+  decline() { if (this.state === 'incoming') { this.log('system', 'Caller declined the call.'); this.setState('done'); } }
+
+  /** A signed answer is only a draft. IRIS can misread, so the caller checks it first. */
+  signed(text: string) {
+    if (!this.canAnswer()) return;
+    const clean = text.trim();
+    if (JUNK.test(clean)) { this.draft = null; this.emit('caller', { type: 'unreadable' }); return; }
+    this.draft = { id: randomUUID(), text: clean, warning: this.question ? mismatch(clean, this.question.heard) : null };
+    this.voice.prepare(clean);
+    this.emit('caller', { type: 'draft', ...this.draft });
+  }
+  confirm(draftId: string) {
+    if (!this.draft || this.draft.id !== draftId || !this.canAnswer()) return;
+    this.answer(this.draft.text, 'sign');
+  }
+  discard() { this.draft = null; this.emit('caller', { type: 'draft.cleared' }); }
+  /** A tapped or typed answer is approved as shown. */
+  choose(text: string, via: 'tap' | 'type', questionId: string | null) {
+    if (!this.canAnswer() || (questionId && questionId !== this.question?.id)) return;
+    this.answer(text, via);
+  }
+  stopVoice() { this.emit('clinic', { type: 'voice.stop' }); this.log('system', 'Caller stopped the voice.'); }
+
+  // ---- clinic ----
+  pickUp() {
+    if (this.state !== 'ringing') return;
+    this.setState('live'); this.say({ kind: 'fixed', id: 'open' });
+  }
+  callBack() {
+    if (this.state !== 'done' && this.state !== 'followup') return;
+    this.voice.prepare(this.gate.allow({ kind: 'fixed', id: 'inbound' }));
+    this.result = null; this.refusals = 0; this.setState('incoming');
+  }
+  speech(on: boolean) {
+    this.speaking = on;
+    this.emit('caller', { type: 'clinic.speech', on });
+    if (on) { this.talked = true; this.audio = []; this.rechecked = false; return; }
+    if (this.heardParts.length) this.settle(); else this.after('recheck', this.t.recheckMs, () => { if (!this.speaking && !this.heardParts.length) this.flush(); });
+  }
+  /** Clinic audio, 16 kHz mono. Kept only until the sentence is understood. */
+  pcm(chunk: Buffer) { if (this.speaking && this.audio.length < 750) this.audio.push(chunk); }
+  /** Text from speech recognition. A sentence can arrive in parts. */
+  heard(text: string) {
+    // Words still arriving from the hold line are not the person who just answered.
+    if (['live', 'your_turn'].includes(this.state) && !this.talked) return;
+    if (this.rechecked || !text.trim() || !['menu', 'hold', 'live', 'your_turn'].includes(this.state)) return;
+    this.heardParts.push(text.trim());
+    this.settle();
+  }
+  /** More words are on the way, so do not answer half a sentence. */
+  hearing() { if (this.heardParts.length) this.after('settle', 2500, () => this.flush()); }
+  typed(text: string) { if (this.state === 'live' || this.state === 'your_turn' || (this.state === 'hold' && this.personOn)) this.handle(text.trim()); }
+
+  hangUp(by: Role) {
+    if (['done', 'refused', 'followup', 'plan'].includes(this.state)) return;
+    this.log('system', by === 'caller' ? 'Caller ended the call.' : 'The other side hung up.');
+    this.result ??= { approved: this.lastApproved(), confirmation: null, summary: by === 'caller' ? 'You ended the call.' : 'They hung up before it was finished.' };
+    this.setState('done');
+  }
+  dispose() { for (const t of this.timers.values()) clearTimeout(t); this.timers.clear(); }
+  idle() { return this.queue; }
+
+  // ---- inside ----
+  private personOn = false;
+  private canAnswer() { return this.state === 'your_turn' || this.state === 'live'; }
+  private lastApproved() { return [...this.gate.approvals.values()].filter(a => a.usedAt).at(-1)?.text ?? null; }
+
+  private answer(text: string, via: 'sign' | 'tap' | 'type') {
+    const a = this.gate.approve(text, via, this.question?.heard ?? null);
+    this.draft = null; this.clearQuestion(); this.setState('live');
+    this.say({ kind: 'approved', approvalId: a.id });
+  }
+
+  private settle() {
+    this.after('settle', this.t.settleMs, () => { if (!this.speaking) this.flush(); });
+  }
+  private flush() {
+    const live = this.heardParts.join(' '); this.heardParts = [];
+    const pcm = Buffer.concat(this.audio); this.audio = [];
+    const seconds = pcm.length / 32_000 - 0.75;
+    if (!this.transcribe || seconds < 0.4 || !['live', 'your_turn', 'hold'].includes(this.state)) { if (live) this.handle(live); return; }
+    // Every sentence is read twice: live, then again from the audio. People say two to three
+    // words a second, so far fewer means live recognition dropped some, and we wait for the second.
+    const read = () => this.transcribe!(pcm).then(s => s.trim());
+    const second = read().then(s => s || read()).catch(e => { console.error('second reading', this.id, e instanceof Error ? e.message : e); return ''; });
+    this.rechecked = true;
+    if (count(live) / seconds >= 1.7) { this.handle(live); void second.then(s => { if (s) this.correct(live, s); }); }
+    else this.queue = this.queue.then(async () => { const s = await second; const best = count(s) >= count(live) ? s : live; if (best) { this.note(best); await this.react(best); } else if (this.state === 'live') this.say({ kind: 'fixed', id: 'repeat' }); }).catch(e => console.error('call', this.id, e instanceof Error ? e.message : e));
+  }
+  /** The second reading differs in a detail, or has much more in it. */
+  private correct(live: string, again: string) {
+    const a = facts(live), b = facts(again);
+    if ([...b].every(f => a.has(f)) && [...a].every(f => b.has(f)) && count(again) < count(live) * 1.3) return;
+    const split = conflict(live, again);
+    if (split) {
+      const ask = 'Sorry, could you repeat the day and time, please?';
+      if (this.question?.heard === live) { this.question = { ...this.question, unsure: split, options: [ask, ...this.question.options] }; this.voice.prepare(ask); this.emit('caller', { type: 'question', ...this.question }); }
+      return;
+    }
+    if (![...a].every(f => b.has(f))) return; // the second reading lost something, so keep the first
+    const entry = this.record.findLast(e => e.who === 'clinic' && e.text === live); if (!entry) return;
+    entry.text = again;
+    for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'corrected', at: entry.at, from: live, text: again });
+    if (this.result) {
+      const d = rules(again, this.gate.plan, []);
+      if (d?.action === 'finish' && d.confirmation && d.confirmation !== this.result.confirmation) { this.result.confirmation = d.confirmation; for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'state', state: this.state, inbound: this.inbound, result: this.result }); }
+    } else if (this.question ? this.question.heard === live : this.state === 'live' && this.record.at(-1) === entry) this.queue = this.queue.then(() => this.react(again)).catch(e => console.error('call', this.id, e instanceof Error ? e.message : e));
+  }
+
+  private handle(text: string) {
+    if (!text) return;
+    this.note(text);
+    this.queue = this.queue.then(() => this.react(text)).catch(e => { console.error('call', this.id, e instanceof Error ? e.message : e); });
+  }
+
+  private note(text: string) { this.log(this.state === 'menu' || (this.state === 'hold' && !this.personOn) ? 'line' : 'clinic', text); }
+
+  private async react(text: string) {
+    const from = this.state;
+    if (['done', 'refused', 'followup', 'plan', 'incoming', 'ringing'].includes(from)) return;
+    if (from === 'your_turn' && count(text) < 6 && /^(hello|are you (still )?there|hi|you there)\b/i.test(text)) return void this.say({ kind: 'fixed', id: 'waiting' });
+    // On a returned call the caller is in the conversation, so the words go up at once.
+    if (this.inbound && rules(text, this.gate.plan, [])?.action !== 'finish') this.turn({ action: 'ask', short: text, options: [] }, text);
+    const heard = this.record.filter(e => e.who !== 'system').map(e => `${e.who}: ${e.text}`);
+    const spoken = this.record.filter(e => e.kind === 'approved').map(e => e.text);
+    const d = await decide(text, this.gate.plan, heard, spoken, from === 'menu' || from === 'hold' ? null : this.ask);
+    if (this.state !== from && !(this.inbound && this.state === 'your_turn')) return;
+    if (from === 'menu') { if (d.action === 'press') this.press(d.keys); return; }
+    if (from === 'hold') { if (!this.personOn || d.action === 'hold') return; this.setState('live'); }
+    this.act(d, text);
+  }
+
+  private act(d: Decision, heard: string) {
+    if (d.action === 'finish' && (d.confirmation || !this.inbound)) {
+      this.clearQuestion();
+      this.result = { approved: this.lastApproved(), confirmation: d.confirmation, summary: d.summary };
+      this.say({ kind: 'fixed', id: 'bye' }); this.setState('done'); return;
+    }
+    if (d.action === 'refusing') {
+      this.clearQuestion();
+      if (this.refusals++ === 0) { this.setState('live'); this.say({ kind: 'fixed', id: 'persist' }); return; }
+      this.say({ kind: 'fixed', id: 'refused' });
+      this.result = { approved: this.lastApproved(), confirmation: null, summary: 'They would not continue with an AI assistant.' };
+      this.setState('refused'); return;
+    }
+    if (this.inbound) { if (d.action === 'ask' && this.question) { this.question = { ...this.question, short: d.short, options: d.options, item: d.item ?? null }; this.emit('caller', { type: 'question', ...this.question }); } return; }
+    if (d.action === 'hold') { this.personOn = true; this.clearQuestion(); this.setState('hold'); return; }
+    if (d.action === 'answer') {
+      try { this.say({ kind: 'plan', text: d.text }); return; }
+      catch (e) { if (!(e instanceof Refused)) throw e; this.turn({ action: 'ask', short: heard.length > 90 ? heard.slice(0, 89) + '…' : heard, options: [] }, heard); return; }
+    }
+    if (d.action === 'ask') this.turn(d, heard);
+  }
+
+  private turn(d: Extract<Decision, { action: 'ask' }>, heard: string) {
+    const already = this.state === 'your_turn';
+    if (!this.inbound && !already) this.say({ kind: 'fixed', id: 'checking' });
+    this.draft = null;
+    this.question = { id: randomUUID(), heard, short: d.short, options: d.options, item: d.item ?? null, deadline: Date.now() + this.t.answerMs, unsure: null };
+    this.setState('your_turn');
+    for (const o of d.options) this.voice.prepare(o);
+    this.emit('caller', { type: 'question', ...this.question });
+    this.after('nudge', this.inbound ? 5000 : this.t.nudgeMs, () => { if (this.state === 'your_turn') this.say({ kind: 'fixed', id: this.inbound ? 'checking' : 'waiting' }); });
+    this.after('answer', this.t.answerMs, () => {
+      if (this.state !== 'your_turn') return;
+      this.clearQuestion(); this.say({ kind: 'fixed', id: 'followup' });
+      this.result = { approved: this.lastApproved(), confirmation: null, summary: `Not answered in time: ${heard}` };
+      this.setState('followup');
+    });
+  }
+
+  private clearQuestion() {
+    for (const k of ['nudge', 'answer']) { clearTimeout(this.timers.get(k)); this.timers.delete(k); }
+    if (this.question) { this.question = null; this.emit('caller', { type: 'question.cleared' }); }
+  }
+
+  /** Every spoken word goes through here, and through the gate. */
+  private say(line: Line) {
+    const text = this.gate.allow(line);
+    const audio = this.voice.prepare(text);
+    const approvalId = line.kind === 'approved' ? line.approvalId : undefined;
+    this.record.push({ at: Date.now(), who: 'rook', text, kind: line.kind, ...(approvalId ? { approvalId } : {}) });
+    const msg = { type: 'voice', text, audio: `/api/audio/${audio}`, kind: line.kind };
+    this.emit('clinic', msg); this.emit('caller', { ...msg, approvalId });
+  }
+
+  private log(who: Entry['who'], text: string) {
+    const e = { at: Date.now(), who, text }; this.record.push(e);
+    for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'said', ...e });
+  }
+  private setState(s: State) {
+    this.state = s; this.touchedAt = Date.now();
+    if (s === 'ringing' || s === 'incoming') { this.talked = false; this.heardParts = []; }
+    if (['done', 'refused', 'followup'].includes(s)) { this.clearQuestion(); this.dispose(); this.inbound = false; this.personOn = false; this.heardParts = []; this.audio = []; this.draft = null; }
+    for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'state', state: s, inbound: this.inbound, result: this.result });
+  }
+  private after(name: string, ms: number, fn: () => void) { clearTimeout(this.timers.get(name)); const t = setTimeout(() => { this.timers.delete(name); fn(); }, ms); t.unref(); this.timers.set(name, t); }
+
+  // ---- the practice clinic's automatic line ----
+  private playLine(text: string) { this.emit('caller', { type: 'line.audio', text, audio: `/api/audio/${this.voice.prepare(text, 'line')}` }); }
+  private playMenu() { this.playLine(MENU); this.after('menu', this.t.menuRepeatMs + 8000, () => { if (this.state === 'menu') this.playMenu(); }); }
+  private press(keys: string) {
+    this.log('system', `Pressed ${keys}.`); this.emit('caller', { type: 'pressed', keys });
+    if (keys === '2') return this.playMenu();
+    clearTimeout(this.timers.get('menu')); this.setState('hold'); this.playLine(CONNECTING);
+    this.after('hold', this.t.holdMs, () => { if (this.state === 'hold') this.setState('ringing'); });
+  }
+
+  export() {
+    return { id: this.id, createdAt: this.createdAt, state: this.state, plan: { ...this.gate.plan, shared: this.gate.plan.shared.map(s => s.label) }, result: this.result, transcript: this.record, approvals: [...this.gate.approvals.values()] };
+  }
+}
