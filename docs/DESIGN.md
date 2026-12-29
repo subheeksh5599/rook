@@ -1,6 +1,6 @@
 # Design
 
-Nothing here is built yet. Anything marked **day-one check** is an assumption to test before relying on it.
+This is the design. The [README](../README.md#live-status) lists what is built. Anything marked **day-one check** is an assumption to test before relying on it.
 
 ## Parts
 
