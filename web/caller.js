@@ -48,7 +48,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   async function connect(ac) {
     const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk && !S.lang, ...(S.lang && !S.phone ? { lang: S.lang } : {}), ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
     call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim(), phone: S.phone, lang: S.lang });
-    side.openSession({ avatar: S.avatar, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
+    side.openSession({ avatar: true, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
   }
   async function gotRequest(text) {
     if (!text || text.length < 3) throw new Error('Rook could not read that. Please try again, or type it.');
@@ -69,13 +69,17 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       .on('unreadable', () => { S.error = 'Rook could not read that. Try again, or pick or type an answer.'; draw(); })
       .on('signing.partial', m => { S.partial = m.text; const p = main.querySelector('.partial'); if (p) p.textContent = m.text; })
       .on('clinic.speech', m => { S.talking = m.on; draw(); })
-      .on('avatar', m => { stream = m.stream; draw(); })
+      .on('avatar', m => { stream = m.stream; view.srcObject = stream; draw(); })
       .on('session', m => { S.ready = m.ready; if (!m.ready) S.error = 'The signing connection dropped. You can still type or tap.'; draw(); })
       .on('session.error', m => { if (m.fatal) S.error = 'Signing stopped working. You can still type or tap.'; draw(); })
       .on('link', m => { S.offline = !m.up; draw(); })
       .on('error', m => fail(new Error(m.message)));
   }
-  const sign = text => { if (S.avatar && text) side.tell({ type: 'slg.render', text }); };
+  // Their last words, signed by the avatar. The caller can switch this on or off at any moment of the call.
+  const sign = text => { if (text) S.heard = text; if (S.avatar && S.heard && S.ready) side.tell({ type: 'slg.render', text: S.heard }); };
+  const showAs = on => { S.avatar = on; localStorage.setItem('rook-avatar', on ? '1' : '0'); draw(); if (on) sign(); };
+  const view = h('video', { class: 'avatar', autoplay: true, muted: true, playsInline: true, 'aria-label': 'Avatar signing their words in ASL' });
+  const chooser = () => h('div', { class: 'show-as', role: 'radiogroup', 'aria-label': 'Show their words as' }, h('span', { class: 'lab' }, 'Their words'), [[false, 'Text'], [true, 'Sign language']].map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.avatar === v), onclick: () => showAs(v) }, t)));
   const flash = () => { navigator.vibrate?.([200, 100, 200]); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); };
 
   const tongue = () => LANGS[S.lang]?.name;
@@ -93,7 +97,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; go.disabled = !ok(); } })),
       !S.phone && field('They speak', h('select', { onchange: e => { S.lang = e.target.value; } }, [['', 'English'], ...Object.entries(LANGS).map(([k, l]) => [k, l.name])].map(([v, t]) => h('option', { value: v, selected: S.lang === v }, t)))),
       field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); } })),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Also show their words in sign, with an avatar. Captions are always on.')),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Show their words in sign language, with an avatar. The text stays on screen, and you can switch during the call.')),
       go = btn('Next', () => { const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })(); }, 'go', { disabled: !ok() }),
     ],
     say: () => {
@@ -128,7 +132,8 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       if (s === 'menu' || s === 'hold' || s === 'ringing') return [mascot(), h('h1', {}, s === 'menu' ? 'Rook is in the phone menu' : s === 'hold' ? 'Rook is waiting on hold' : S.phone ? 'Their phone is ringing' : S.talk ? 'Calling' : 'Someone is about to answer'), h('p', {}, s === 'ringing' ? 'Your screen will flash when they pick up.' : 'Your camera is off. You can look away.'), talk()];
       const q = S.question, names = sample?.answers ?? null;
       return [
-        S.avatar && stream && h('video', { class: 'avatar', autoplay: true, muted: true, playsInline: true, srcObject: stream, 'aria-label': 'Avatar signing their words' }),
+        stream && S.ready && !S.reading && !S.draft && chooser(),
+        S.avatar && stream && S.ready && !S.reading && !S.draft && h('div', { class: 'signed' }, view, h('div', { class: 'under' }, h('span', { class: 'fine' }, 'Computer-generated signing'), S.heard && btn('Sign it again', () => sign(), 'small'))),
         talk(),
         q && !S.draft && !S.reading && h('div', { class: 'ask' }, h('p', { class: 'lab' }, 'They ask', h('span', { class: 'left' })), h('p', { class: 'q' }, q.short), q.unsure && h('p', { class: 'warn' }, `Rook is not sure if they said ${q.unsure}.`),
           q.options.length > 0 && h('div', { class: 'opts' }, q.options.map(o => btn(o, () => side.choose(o, q.id), 'opt')))),
@@ -145,7 +150,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   const WHO = { rook: 'Rook', clinic: 'Them', line: 'Phone line' };
   function talk(all = false) {
     // The question is shown large below, so it is not repeated here.
-    const list = S.lines.filter((l, i) => l.who !== 'system' && (all || !S.question || S.question.short !== S.question.heard || l.text !== S.question.heard || i < S.lines.length - 2)).slice(all ? 0 : S.question || S.draft ? -2 : -4);
+    const list = S.lines.filter((l, i) => l.who !== 'system' && (all || !S.question || S.question.short !== S.question.heard || l.text !== S.question.heard || i < S.lines.length - 2)).slice(all ? 0 : S.question || S.draft ? -2 : -4).filter((l, i, a) => all || !S.avatar || !S.question || S.draft || S.reading || l === a.findLast(x => x.who === 'clinic')); // beside the avatar, only their words stay
     return h('ol', { class: 'talk', 'aria-label': 'What was said' }, list.map(l => h('li', { class: l.who }, h('b', {}, l.kind === 'approved' || l.approvalId ? (sample ? 'Maya' : 'You') : WHO[l.who]), l.text, l.theirs && h('span', { class: 'theirs', lang: S.lang }, l.theirs))), S.talking && !all && h('li', { class: 'clinic dots' }, h('b', {}, 'Them'), 'Talking…'));
   }
   async function save() {
