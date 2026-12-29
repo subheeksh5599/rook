@@ -14,7 +14,7 @@
 
 </div>
 
-**Status: the backend runs full practice calls against a clinic we built, but not reliably yet. There is no caller app, no Android app and no real phone line yet.**
+**Status: the web app works from start to finish when you run it yourself. The other person answers in a browser. It is not hosted yet, and there is no real phone line or Android app.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -30,11 +30,12 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Website | Live | [rook-asl.vercel.app](https://rook-asl.vercel.app), source in [landing/](landing) |
 | Signing speed test | Measured with avatar clips, not real signers | [experiments/signing.mjs](experiments/signing.mjs) |
 | Approval gate | Built, tests pass | [server/gate.ts](server/gate.ts), [test/gate.test.ts](test/gate.test.ts) |
-| Menus and hold | Built, still unreliable in live practice calls | [server/call.ts](server/call.ts), [test/call.test.ts](test/call.test.ts) |
-| Talk live (they call back) | Backend works in a practice call, no screen yet | [experiments/call.mjs](experiments/call.mjs) |
-| Caller app | Not started | |
+| Menus and hold | Working on our practice line | [server/call.ts](server/call.ts), [test/call.test.ts](test/call.test.ts) |
+| Whole calls, live | 10 of 10 finished on 29 December 2026, with avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
+| Caller app | Working locally | [web/caller.js](web/caller.js) |
+| Talk live, and calls back | Working locally | [experiments/app.mjs](experiments/app.mjs) |
 | Android app | Not started | |
-| Browser clinic for visitors | Not started | |
+| Try page, where you play Mum or the dentist | Working locally | [web/try/](web/try/index.html) |
 | Real phone call | Not started | |
 | Test with a Deaf signer | Not arranged | |
 
@@ -78,7 +79,7 @@ Anyone with an ordinary phone, except emergency services.
 | Everyday life | Order food, book a table, call a repair person |
 | Offices and services | Move an appointment, ask about a fee, sit out the hold music |
 
-Our demo uses a dentist because one call shows everything: a menu, a hold queue, a private question, a decision and a call back. It is the only kind of call we have tested so far.
+Our demo uses a dentist because one call shows everything: a menu, a hold queue, a private question, a decision and a call back. We have also tested a short family chat.
 
 ## What Rook is NOT
 
@@ -99,7 +100,7 @@ Our demo uses a dentist because one call shows everything: a menu, a hold queue,
 
 ## Architecture
 
-The gate, planner and practice clinic exist. The caller app and the ordinary phone line are planned.
+Everything here is built except the ordinary phone line.
 
 ```mermaid
 flowchart TB
@@ -166,7 +167,8 @@ sequenceDiagram
 - Someone may still hang up on an AI assistant.
 - Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
 - No Deaf signer has tried it yet.
-- Live practice calls sometimes stall, and hold audio can be mistaken for the person answering.
+- The first answer after a hold can take 3 to 4 seconds to reach you. Later ones took about 0.8 seconds in our tests.
+- The person answering should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
 - Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
 - Real calls to the public need a legal review first.
 
@@ -181,7 +183,9 @@ npm test
 npm start
 ```
 
-The server has no screens yet. `npm run check:call` plays a full practice call and uses API credit.
+Open `http://localhost:8787/try/` to play Mum or the dentist, or `/app/` to make a call yourself.
+
+`npm run check:call` plays a full practice call, and `npm run check:app mum` clicks through the app. Both use API credit.
 
 ## Build plan
 

@@ -13,7 +13,8 @@
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "check:signing": "node experiments/signing.mjs",
-    "check:call": "node experiments/call.mjs"
+    "check:call": "node experiments/call.mjs",
+    "check:app": "node experiments/app.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4",
