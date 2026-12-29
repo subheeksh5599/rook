@@ -28,6 +28,8 @@ try {
     await tap(them, 'Claro.'); await heard(/date of birth/i); await shot('private'); await maya('No, I do not want to share that.', /(not|n't).*share/i, /^No/); await page.waitForTimeout(3000);
     await tap(them, 'Tenemos el martes'); await heard(/tuesday/i); await shot('time'); await maya('Yes, I can come on Tuesday afternoon.', /yes.*tuesday/i, /^Yes/); await page.waitForTimeout(3000); await show(them); await shot('them');
     await tap(them, 'Perfecto'); await me.getByText('4719', { exact: true }).waitFor({ timeout: 20000 }); at('done, 4719');
+    await tap(them, 'Call them back'); await tap(me, 'Answer'); await tap(them, 'Hola, se quedó libre'); await heard(/monday 10/i); at(`caption: ${(await me.locator('.talk li.clinic').last().innerText()).replace(/\n/g, ' | ')}`); await maya('Yes, I can come on Monday morning.', /monday/i, /^Yes/); await page.waitForTimeout(3000); at(`they heard: ${(await them.locator('.talk li.rook').last().innerText()).replace(/\n/g, ' ')}`);
+    await tap(them, 'Listo.'); await me.getByText('5206', { exact: true }).waitFor({ timeout: 20000 }); at('done, 5206');
   } else {
     await tap(them, 'Sure. Can I have her date of birth, please?'); await heard(/date of birth/i); await shot('private'); await maya('No, I do not want to share that.', /(not|n't).*share/i, /^No/);
     await tap(them, 'We have Tuesday at 3 PM. Would that work?'); await heard(/tuesday/i); await shot('time'); await maya('Yes, I can come on Tuesday afternoon.', /yes.*tuesday/i, /^Yes/);

@@ -6,8 +6,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from '../server/http.ts';
 process.loadEnvFile('.env'); const [cam, out = 'experiments/out/spanish'] = process.argv.slice(2); await mkdir(out, { recursive: true });
-const LINES = { dob: 'Claro. ¿Me puede dar su fecha de nacimiento, por favor?', time: 'No pasa nada. Tenemos el martes a las tres de la tarde. ¿Le viene bien?', conf: 'Perfecto, queda reservado. Su número de confirmación es cuatro siete uno nueve.' }, sound = {};
-for (const [k, t] of Object.entries(LINES)) { execFileSync('say', ['-v', 'Mónica', '-o', `${out}/${k}.aiff`, t]); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/${k}.aiff`, '-ar', '48000', '-ac', '1', `${out}/${k}.wav`]); sound[k] = (await readFile(`${out}/${k}.wav`)).toString('base64'); }
+const LINES = { dob: 'Claro. ¿Me puede dar la fecha de nacimiento de la paciente, por favor?', time: 'No pasa nada. Tenemos el martes a las tres de la tarde. ¿Le viene bien?', conf: 'Perfecto, queda reservado. Su número de confirmación es cuatro siete uno nueve.' }, sound = {};
+for (const [k, t] of Object.entries(LINES)) { execFileSync('say', ['-v', 'Paulina', '-o', `${out}/${k}.aiff`, t]); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/${k}.aiff`, '-ar', '48000', '-ac', '1', `${out}/${k}.wav`]); sound[k] = (await readFile(`${out}/${k}.wav`)).toString('base64'); }
 const srv = createServer({ key: process.env.SIGN_SPEAK_API_KEY, env: process.env, version: 'spanish' }).listen(0), base = `http://localhost:${srv.address().port}`;
 const t0 = Date.now(), at = s => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s`, s), sleep = ms => new Promise(r => setTimeout(r, ms));
 const open = args => chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--mute-audio', ...args] });
