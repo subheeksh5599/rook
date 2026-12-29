@@ -171,8 +171,14 @@
     clips.forEach((c) => { c.wants = on; c.sync(); });
     demoSync();
     holdSync();
+    askLook();
   };
-  mb.hidden = reduce.matches;
-  mb.addEventListener('click', () => setMotion(!moving()));
-  reduce.addEventListener('change', () => { mb.hidden = reduce.matches; setMotion(!reduce.matches); });
+  /* Still by default when the device asks for it, but anyone can turn motion on. The choice is remembered. */
+  mb.innerHTML = icon(moving() ? 'pause' : 'play') + `<span>${moving() ? 'Pause' : 'Play'} motion</span>`;
+  mb.hidden = false;
+  mb.addEventListener('click', () => {
+    setMotion(!moving());
+    try { localStorage.setItem('rook-motion', moving() ? 'on' : 'off'); } catch {}
+  });
+  reduce.addEventListener('change', () => setMotion(!reduce.matches));
 })();

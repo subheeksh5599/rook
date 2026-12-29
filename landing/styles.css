@@ -72,6 +72,7 @@ section { position: relative; background: var(--bg); }
 .motion-btn { position: absolute; top: 14px; right: var(--pad); z-index: 5; display: inline-flex; align-items: center; gap: .5em; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 14px; background: transparent; color: var(--ink); font: 700 1rem/1 var(--text); cursor: pointer; }
 .motion-btn[hidden] { display: none; }
 .motion-btn:hover { background: var(--white); }
+.js:not(.motion) .motion-btn { background: var(--ink); color: var(--white); }
 .big.wordmark { font-size: min(36.6vw, 260px); margin: 58px 0 0 -.035em; }
 .tag { display: block; font-family: var(--display); font-size: clamp(2.35rem, 10.6vw, 3.5rem); margin-top: .5em; max-width: 11em; }
 .lead { margin: 16px 0 22px; max-width: 32ch; }
@@ -311,7 +312,7 @@ footer p { margin-top: 6px; }
 .motion .stickers.seen li { animation: stick 620ms var(--boing) backwards; }
 .motion .stickers li:nth-child(2) { animation-delay: 70ms; } .motion .stickers li:nth-child(3) { animation-delay: 140ms; } .motion .stickers li:nth-child(4) { animation-delay: 210ms; } .motion .stickers li:nth-child(5) { animation-delay: 280ms; }
 @media (hover: hover) { .motion .stickers li { transition: rotate 260ms var(--boing); } .motion .stickers li:hover { rotate: 0deg; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { html:not(.motion) *, html:not(.motion) *::before, html:not(.motion) *::after { animation: none !important; transition: none !important; } }
 @media (min-width: 1000px) and (max-width: 1279px) { .hero-art > .rook { left: -168px; width: 190px; } }
 /* Phones on their side, and very short windows */
 @media (max-height: 640px) {
