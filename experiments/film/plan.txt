@@ -5,6 +5,7 @@ L04|0|0|Before anything rings, Maya checks what Rook will say. Rook always says 
 L05|0|0|Rook gets through the phone menu, and waits on hold. Maya's camera is off.
 L06|0|0|Then a person picks up.
 L07|0|0|They ask for her date of birth. Rook never gives that out by itself. It asks Maya.
+L07b|0|0|She can read their words as text. Or she taps Sign language, and a computer-made signer shows them in A S L.
 L08|0|0|She signs no. Rook shows what it read, and speaks only after she taps Say it.
 L09|0|0|If it reads her wrong, she taps Not that, and signs again.
 L10|0|0|Now they offer Tuesday at three. That is a new promise, so it is Maya's decision too.
@@ -12,6 +13,6 @@ L11|0|0|Booked. The confirmation number is saved in large type.
 L12|0|0|When the dentist calls back, Maya answers in A S L.
 L13|0|0|The other person can also speak Spanish. Maya still signs in A S L, and reads English.
 L14|0|0|She sees the Spanish, and what it means in English, before Rook says it.
-L15|0|0|Sign-Speak does the work underneath. It reads the signing live, hears the other person, translates, and gives Rook its voice.
-L16|0|0|In this film, the call runs between two browsers. Maya is a computer-made signer, and we played the dentist. A fluent signer still needs to test Rook.
+L15|0|0|Sign-Speak does the work underneath. It reads the signing live, hears the other person, signs their words, translates, and gives Rook its voice.
+L16|0|0|In this film, the call runs between two browsers. Both signers are computer-made, and we played the dentist. A fluent signer still needs to test Rook.
 L17|0|0|Rook. You sign. Rook makes the call.

@@ -40,6 +40,7 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Menus and hold | Working on our practice line | [server/call.ts](server/call.ts), [test/call.test.ts](test/call.test.ts) |
 | Whole calls, live | 10 of 10 finished on 29 December 2026, with avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
 | Caller app | Live | [Open it](https://rook.187.127.137.136.sslip.io/app/), source in [web/caller.js](web/caller.js) |
+| Text or sign language during a call | Live. The caller can switch at any moment, and an avatar signs the other person's words. No fluent signer has checked its signing | [web/caller.js](web/caller.js), [experiments/avatar.mjs](experiments/avatar.mjs) |
 | Talk live, and calls back | Live | [experiments/app.mjs](experiments/app.mjs) |
 | Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Built and signed. It opens the live app full screen. Tested on an emulator, not yet on a physical phone | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |

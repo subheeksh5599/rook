@@ -30,7 +30,7 @@ try {
     if (kind === 'dentist') { await me.getByText('Rook is waiting on hold').waitFor({ timeout: 60000 }); mark('hold'); }
     await click(them.getByRole('button', { name: 'Answer' }), 'answer'); mark('answered'); await sleep(1500); await quiet(); mark('opening done');
     const L = kind === 'dentist' ? ['Sure. Can I have', 'We have Tuesday', 'Great, that is booked', 'Hi, Monday at 10', 'All done.'] : ['Claro.', 'Tenemos el martes', 'Perfecto', 'Hola, se quedó', 'Listo.'];
-    await click(line(them, L[0]), 'ask dob'); await asked(/date of birth/i); await signs('No, I will not share that.', /(not|n't|n’t).*share/i); await sleep(1500); await quiet(); mark('refusal said');
+    await click(line(them, L[0]), 'ask dob'); await asked(/date of birth/i); if (kind === 'dentist') { await click(me.getByRole('radio', { name: 'Sign language' }), 'sign language'); await sleep(6500); await click(me.getByRole('radio', { name: 'Text', exact: true }), 'text'); await sleep(900); } await signs('No, I will not share that.', /(not|n't|n’t).*share/i); await sleep(1500); await quiet(); mark('refusal said');
     await click(line(them, L[1]), 'offer'); await asked(/tuesday/i); await signs('Yes, I can come on Tuesday afternoon.', /^(?!.*(not|n't)).*tuesday/i); await sleep(1500); await quiet(); mark('yes said');
     await click(line(them, L[2]), 'confirm'); await me.getByText('4719', { exact: true }).waitFor({ timeout: 20000 }); mark('booked'); await sleep(4000);
     await click(them.getByRole('button', { name: 'Call them back' }), 'call back'); await me.getByRole('button', { name: 'Answer' }).waitFor(); mark('incoming'); await sleep(2000); await click(me.getByRole('button', { name: 'Answer' }), 'maya answers'); await sleep(1200); await quiet();

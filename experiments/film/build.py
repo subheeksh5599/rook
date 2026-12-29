@@ -24,9 +24,10 @@ s = t + .2; say('L05', s); c = D('click call'); shot('dentist', c + 2, c + 5, 2.
 s = t + .1; say('L06', s); a = D('answered'); shot('dentist', a - 1.6, a, d('L06') + .3, cam=FULL)
 v = voice(a); rook(v, t, "Hi, I'm an AI assistant calling for Maya Lee, who is Deaf.", 3.9); shot('dentist', a, a + 4.1, cam=FULL, tag='Real sound from the call'); OPEN = v
 s = t + .1; say('L07', s); q = D('question'); shot('dentist', q - .1, q + 2.1, d('L07') + .5, cam=FULL, to=L, tag='Rook asks before it shares')
+s = t + .1; say('L07b', s); z = D('click sign language'); shot('dentist', z - 1.6, z, 2.2, cam=(440, 440, 1.6), tag='Text or sign language'); shot('dentist', z, z + 5.2, d('L07b') + .5 - 2.2, cam=(440, 440, 1.6), tag='Text or sign language')
 s = t + .1; say('L08', s); g = D('click sign'); r = D('read'); shot('dentist', g + .3, r - .1, 3.4, cam=SG, tag='IRIS 5 is reading her signing'); shot('dentist', r, r + 2.4, d('L08') + .4 - 3.4, cam=L)
 s = t + .1; say('L09', s); shot('dentist', r + 1, r + 2.4, d('L09') + .5, cam=L)
-y = D('click say'); v = voice(y); rook(v, t + .1, 'No, I will not share that.', 1.9); shot('dentist', y, y + 2.9, cam=FULL, tag='Real sound from the call')
+y = D('click say'); v = voice(y); rook(v, t + .1, 'No, I won’t share that.', 1.9); shot('dentist', y, y + 2.9, cam=FULL, tag='Real sound from the call')
 s = t + .1; say('L10', s); q = D('question', 1); shot('dentist', q - .1, q + 2, d('L10') + .5, cam=FULL, to=L)
 g, r, y = D('click sign', 1), D('read', 1), D('click say', 1); shot('dentist', g + .3, r - .1, 2.6, cam=SG, tag='IRIS 5 is reading her signing'); shot('dentist', r, y, 1.9, cam=ES)
 v = voice(y); rook(v, t + .1, 'Yes, I can come on Tuesday afternoon.', 2.1); shot('dentist', y, y + 2.9, cam=FULL, tag='Real sound from the call')
@@ -71,8 +72,8 @@ h1,h2{font-family:Bagel;font-weight:400;letter-spacing:-.01em;line-height:1}h1{f
 #bar{position:absolute;left:0;bottom:0;height:10px;background:#FF5232}
 </style><div id=w><img id=v></div><section class=card id=open><h2 style="max-width:1300px;font-size:150px">Your dentist wants you to call.</h2><p class=big>You are Deaf, and you sign.</p></section>
 <section class=card id=name><h1>Rook</h1><p class=big style="max-width:1000px">Phone calls in ASL</p>LOGO</section>
-<section class=card id=how><h2>Built on Sign-Speak</h2><ul><li><b>IRIS 5</b>reads Maya’s signing live</li><li><b>Speech to text</b>hears the other person in English</li><li><b>Translation</b>between English and Spanish or French</li><li><b>Text to speech</b>gives Rook its English voice</li></ul></section>
-<section class=card id=honest><h2>What you just saw</h2><ul><li>Two browsers on a live Rook call. Waits are shortened.</li><li>Maya is signed by a computer-generated avatar.</li><li>We played the dentist.</li><li>No fluent signer has tested Rook yet.</li><li>Calling ordinary phones is built, but not yet tried on a real one.</li></ul></section>
+<section class=card id=how><h2>Built on Sign-Speak</h2><ul><li><b>IRIS 5</b>reads Maya’s signing live</li><li><b>Speech to text</b>hears the other person in English</li><li><b>Signing avatar</b>shows their words in ASL</li><li><b>Translation</b>between English and Spanish or French</li><li><b>Text to speech</b>gives Rook its English voice</li></ul></section>
+<section class=card id=honest><h2>What you just saw</h2><ul><li>Two browsers on a live Rook call. Waits are shortened.</li><li>Both signers are computer-generated avatars.</li><li>We played the dentist.</li><li>No fluent signer has tested Rook yet.</li><li>Calling ordinary phones is built, but not yet tried on a real one.</li></ul></section>
 <section class=card id=end><h1>Rook</h1><p class=big>You sign. Rook makes the call.</p><p class=sub>rook-asl.vercel.app</p>LOGO</section><div id=tag></div><div id=cap></div><div id=bar></div><script>
 const D=DATA,$=i=>document.getElementById(i),cache={},ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
 window.seek=async t=>{const s=D.shots.find(s=>t>=s.t0&&t<s.t1),v=$('v');v.style.display=s?'block':'none';
