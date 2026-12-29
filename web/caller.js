@@ -1,13 +1,14 @@
 // The caller's side: sign or type, check, approve, stop.
 import { CallerSide } from '/rook.js';
 import { clock, h, mascot, post } from '/ui.js';
+import { LANGS } from '/langs.js';
 
 const ITEMS = ['date of birth', 'phone number', 'address', 'email', 'insurance number'];
 const LABEL = { menu: 'In the phone menu', hold: 'On hold', ringing: 'Calling', live: 'Connected', your_turn: 'Your turn', incoming: 'Incoming call', done: 'Call ended', refused: 'They would not continue', followup: 'Call ended' };
 const load = async src => { const v = h('video', { muted: true, playsInline: true, src: URL.createObjectURL(await (await fetch(src)).blob()) }); await new Promise((r, j) => { v.oncanplaythrough = r; v.onerror = () => j(new Error('That clip did not load.')); v.load(); }); return v; };
 
 export function caller(root, { sample = null, onCall = () => {} } = {}) {
-  const S = { talk: sample?.talk ?? null, name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', phone: false, number: '', code: '', ready: false, reading: false, signingText: '' };
+  const S = { talk: sample?.talk ?? null, lang: sample?.lang ?? '', name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', phone: false, number: '', code: '', ready: false, reading: false, signingText: '' };
   let side = null, call = null, camera = null, since = 0, tick = 0, stream = null, turnEnds = 0;
   const status = h('p', { class: 'state' }), time = h('span', { class: 'time' }), main = h('div', { class: 'main' }), end = h('button', { class: 'b end', type: 'button', onclick: () => side?.hangUp(), hidden: true }, 'Hang up');
   const alert = h('p', { class: 'sr', role: 'status' });
@@ -45,8 +46,8 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
 
   // ---- the call ----
   async function connect(ac) {
-    const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk, ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
-    call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim(), phone: S.phone });
+    const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk && !S.lang, ...(S.lang && !S.phone ? { lang: S.lang } : {}), ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
+    call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim(), phone: S.phone, lang: S.lang });
     side.openSession({ avatar: S.avatar, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
   }
   async function gotRequest(text) {
@@ -57,11 +58,11 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   const sendPlan = () => side.send({ type: 'plan', plan: { name: S.name.trim(), goal: S.goal.trim(), notes: S.notes.trim(), talk: S.talk, sayDeaf: S.sayDeaf, shared: S.shared.filter(s => s.value.trim()) } });
   function wire() {
     side.on('snapshot', m => { S.state = m.state; S.question = m.question; S.draft = m.draft; S.lines = m.transcript; S.result = m.result; if (m.state !== 'plan') S.screen = 'call'; draw(); })
-      .on('plan', m => { S.opening = m.opening; if (S.screen === 'plan') { const p = main.querySelector('[data-opening]'); p ? p.textContent = m.opening : draw(); } })
+      .on('plan', m => { S.opening = m.opening; S.theirs = m.theirs ?? ''; S.back = m.back ?? ''; S.warning = m.warning ?? ''; if (S.screen === 'plan') { const p = main.querySelector('[data-opening]'); if (p) { p.textContent = m.opening; main.querySelector('[data-theirs]')?.replaceChildren(...translated()); } else draw(); } })
       .on('state', m => { const was = S.state; S.state = m.state; S.result = m.result; S.screen = 'call'; if (was !== m.state && !['live', 'your_turn'].includes(was)) since = Date.now(); if (m.state === 'incoming' || (m.state === 'live' && was === 'ringing')) flash(); if (['done', 'refused', 'followup'].includes(m.state)) { S.question = null; S.draft = null; } draw(); })
       .on('said', m => { S.lines.push(m); S.hearing = ''; if (m.who === 'clinic') sign(m.text); draw(); })
       .on('corrected', m => { const l = S.lines.findLast(l => l.text === m.from); if (l) l.text = m.text; draw(); })
-      .on('voice', m => { S.lines.push({ at: Date.now(), who: 'rook', text: m.text, kind: m.kind }); draw(); })
+      .on('voice', m => { S.lines.push({ at: Date.now(), who: 'rook', text: m.text, theirs: m.theirs, kind: m.kind }); draw(); })
       .on('question', m => { S.question = m; turnEnds = Date.now() + (m.leftMs ?? 45000); S.draft = null; alert.textContent = m.short; draw(); })
       .on('question.cleared', () => { S.question = null; draw(); })
       .on('draft', m => { S.draft = m; draw(); }).on('draft.cleared', () => { S.draft = null; draw(); })
@@ -77,6 +78,9 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   const sign = text => { if (S.avatar && text) side.tell({ type: 'slg.render', text }); };
   const flash = () => { navigator.vibrate?.([200, 100, 200]); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); };
 
+  const tongue = () => LANGS[S.lang]?.name;
+  const translated = () => S.theirs ? [h('p', { class: 'lab' }, `In ${tongue()}`), h('p', { class: 'theirs', lang: S.lang }, S.theirs), h('p', { class: 'fine' }, `Your message, translated back: “${S.back}”`), S.warning && h('p', { class: 'warn' }, S.warning)].filter(Boolean) : [h('p', { class: S.warning ? 'warn' : 'fine' }, S.warning || `Translating to ${tongue()}…`)];
+
   // ---- screens ----
   const screens = {
     start: () => [
@@ -87,6 +91,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.phone === v), onclick: () => { S.phone = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
       S.phone && field('Their phone number', h('input', { type: 'tel', value: S.number, maxLength: 24, autocomplete: 'off', placeholder: '+91 98765 43210', oninput: e => { S.number = e.target.value; go.disabled = !ok(); } })),
       S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; go.disabled = !ok(); } })),
+      !S.phone && field('They speak', h('select', { onchange: e => { S.lang = e.target.value; } }, [['', 'English'], ...Object.entries(LANGS).map(([k, l]) => [k, l.name])].map(([v, t]) => h('option', { value: v, selected: S.lang === v }, t)))),
       field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); } })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Also show their words in sign, with an avatar. Captions are always on.')),
       go = btn('Next', () => { const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })(); }, 'go', { disabled: !ok() }),
@@ -102,7 +107,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       h('h1', {}, 'Check this before Rook calls'),
       S.signed && h('p', { class: 'fine' }, `Rook understood: “${S.signed}”`),
       field(S.talk ? 'Your first words' : 'What Rook will ask for', h('textarea', { rows: 3, maxLength: 300, value: S.goal, oninput: e => { S.goal = e.target.value; later(); } })),
-      h('div', { class: 'opening' }, h('p', { class: 'lab' }, 'They will hear'), h('p', { 'data-opening': true }, S.opening ?? '')),
+      h('div', { class: 'opening' }, h('p', { class: 'lab' }, 'They will hear'), h('p', { 'data-opening': true }, S.opening ?? ''), S.lang && !S.phone && h('div', { 'data-theirs': true }, translated())),
       !S.talk && field('Anything else Rook may tell them', h('input', { value: S.notes, maxLength: 500, placeholder: 'Not Wednesday', oninput: e => { S.notes = e.target.value; later(); } })),
       !S.talk && S.questions.length > 0 && h('div', { class: 'fine' }, h('p', {}, 'They may ask:'), h('ul', {}, S.questions.map(q => h('li', {}, q)))),
       !S.talk && h('fieldset', {}, h('legend', {}, 'Rook asks you before sharing anything private. Add something here only if it can be shared without asking.'),
@@ -126,7 +131,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         talk(),
         q && !S.draft && !S.reading && h('div', { class: 'ask' }, h('p', { class: 'lab' }, 'They ask', h('span', { class: 'left' })), h('p', { class: 'q' }, q.short), q.unsure && h('p', { class: 'warn' }, `Rook is not sure if they said ${q.unsure}.`),
           q.options.length > 0 && h('div', { class: 'opts' }, q.options.map(o => btn(o, () => side.choose(o, q.id), 'opt')))),
-        S.draft ? h('div', { class: 'ask' }, h('p', { class: 'lab' }, sample ? 'Rook read Maya’s signing as' : 'Rook read your signing as'), h('p', { class: 'q' }, S.draft.text), S.draft.warning && h('p', { class: 'warn' }, S.draft.warning), h('div', { class: 'row' }, btn('Say it', () => side.confirm(S.draft.id), 'go big'), btn('Not that', () => side.discard())))
+        S.draft ? h('div', { class: 'ask' }, h('p', { class: 'lab' }, sample ? 'Rook read Maya’s signing as' : 'Rook read your signing as'), h('p', { class: 'q' }, S.draft.text), S.draft.theirs && [h('p', { class: 'theirs', lang: S.lang }, h('b', {}, `${tongue()}: `), S.draft.theirs), h('p', { class: 'fine' }, `Translated back: “${S.draft.back}”`)], S.draft.warning && h('p', { class: 'warn' }, S.draft.warning), h('div', { class: 'row' }, btn('Say it', () => side.confirm(S.draft.id), 'go big'), btn('Not that', () => side.discard())))
           : h('div', { class: 'reply' }, (S.ready || S.reading) && signer(() => {}, S.reading ? null : names), !S.reading && typing()),
         S.lines.at(-1)?.who === 'rook' && btn('Stop Rook’s voice', () => side.stopVoice(), 'small')];
     },
@@ -140,7 +145,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   function talk(all = false) {
     // The question is shown large below, so it is not repeated here.
     const list = S.lines.filter((l, i) => l.who !== 'system' && (all || !S.question || S.question.short !== S.question.heard || l.text !== S.question.heard || i < S.lines.length - 2)).slice(all ? 0 : S.question || S.draft ? -2 : -4);
-    return h('ol', { class: 'talk', 'aria-label': 'What was said' }, list.map(l => h('li', { class: l.who }, h('b', {}, l.kind === 'approved' || l.approvalId ? (sample ? 'Maya' : 'You') : WHO[l.who]), l.text)), S.talking && !all && h('li', { class: 'clinic dots' }, h('b', {}, 'Them'), 'Talking…'));
+    return h('ol', { class: 'talk', 'aria-label': 'What was said' }, list.map(l => h('li', { class: l.who }, h('b', {}, l.kind === 'approved' || l.approvalId ? (sample ? 'Maya' : 'You') : WHO[l.who]), l.text, l.theirs && h('span', { class: 'theirs', lang: S.lang }, l.theirs))), S.talking && !all && h('li', { class: 'clinic dots' }, h('b', {}, 'Them'), 'Talking…'));
   }
   async function save() {
     const r = await fetch(`/api/calls/${call.id}/record`, { headers: { Authorization: `Bearer ${call.callerToken}` } }); if (!r.ok) return fail(new Error('The record is no longer available.'));

@@ -14,7 +14,7 @@
 <script type="module">
 import { other } from '/other.js';
 const [id, token, talk] = location.hash.slice(1).split('.'), root = document.querySelector('#other');
-if (id && token) other(root, { id, token, title: 'Your phone' }); else root.textContent = 'This link is not complete. Ask for it again.';
+if (id && token) other(root, { id, token }); else root.textContent = 'This link is not complete. Ask for it again.';
 </script>
 </body>
 </html>

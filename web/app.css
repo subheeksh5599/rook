@@ -60,3 +60,4 @@ fieldset { border: 0; padding: 0; display: grid; gap: 10px; } legend { padding: 
   .tabs button { min-height: 48px; border: 0; border-radius: 15px; background: transparent; color: var(--white); font: 700 1.0625rem/1.1 var(--text); cursor: pointer; } .tabs [aria-selected=true] { background: var(--white); color: var(--ink); }
   .two.on { gap: 10px; } .on[data-view=maya] > .you, .on[data-view=you] > .maya { display: none; } .two.on .side { min-height: calc(100dvh - 170px); }
 }
+.theirs { display: block; font-size: 1rem; font-weight: 500; font-style: normal; } .talk .theirs { margin-top: 6px; padding-top: 6px; border-top: 1px solid currentColor; opacity: .85; } .means { display: block; font-weight: 500; font-size: .9375rem; }

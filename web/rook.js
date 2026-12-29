@@ -119,9 +119,27 @@ export class ClinicSide extends Socket {
   hangUp() { this.send({ type: 'hangup' }); }
   say(text) { this.send({ type: 'say', text }); }
 
+  /** Uses the browser's own speech recognition for other languages. Each finished sentence is sent as text. */
+  hearIn(tag, stream) {
+    const R = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition; if (!R) return false;
+    const track = stream.getAudioTracks()[0]; let r = null, text = '', drop = false, fails = 0;
+    const open = () => {
+      if (r || this.closed || this.quiet || track.readyState !== 'live') return;
+      r = new R(); r.lang = tag; r.continuous = true; r.interimResults = true; text = ''; drop = false; let rest = '';
+      r.onresult = e => { fails = 0; rest = ''; for (let i = e.resultIndex; i < e.results.length; i++) e.results[i].isFinal ? text += ` ${e.results[i][0].transcript}` : rest += e.results[i][0].transcript; };
+      r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'language-not-supported') { fails = 9; this.emit('deaf', {}); } else if (e.error !== 'no-speech' && e.error !== 'aborted') fails++; };
+      r.onend = () => { const t = `${text} ${rest}`.trim(); r = null; if (t && !drop) this.say(t); if (fails < 5) setTimeout(open, fails ? 500 * fails : 0); else this.emit('deaf', {}); };
+      try { r.start(track); } catch { r = null; fails = 9; this.emit('deaf', {}); }
+    };
+    this.sentence = () => { try { r?.stop(); } catch { /* already stopping */ } };
+    this.hold = on => { if (on) { drop = true; try { r?.abort(); } catch { /* already stopped */ } } else open(); };
+    open(); return true;
+  }
   /** Streams the microphone while someone is talking. */
-  async listen(stream) {
+  async listen(stream, tag = null) {
     stream ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (tag && !this.hearIn(tag, stream)) { stream.getTracks().forEach(t => t.stop()); throw new Error('no speech recognition'); }
+    const pause = tag ? 800 : 550, sound = b => { if (!tag) this.send(b); };
     const frames = this.frames(stream), ac = frames ? null : this.ac = new AudioContext(); let node = { port: {} };
     if (ac) {
       await ac.resume(); const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })); await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
@@ -129,7 +147,7 @@ export class ClinicSide extends Socket {
     }
     let talking = false, loud = 0, quiet = 0, heardAt = 0; const before = [];
     // A microphone that is muted or unplugged mid-sentence stops sending. That counts as silence.
-    setInterval(() => { if (talking && performance.now() - heardAt > 700) { talking = false; loud = 0; this.send({ type: 'speech', on: false }); } }, 150);
+    setInterval(() => { if (talking && performance.now() - heardAt > pause + 150) { talking = false; loud = 0; this.send({ type: 'speech', on: false }); this.sentence?.(); } }, 150);
     node.port.onmessage = ({ data }) => {
       heardAt = performance.now();
       if (this.quiet) { before.length = 0; loud = 0; if (talking) { talking = false; this.send({ type: 'speech', on: false }); } return; } // Rook's own voice is playing
@@ -138,8 +156,8 @@ export class ClinicSide extends Socket {
       const pcm = new Int16Array(data.length); for (let i = 0; i < data.length; i++) pcm[i] = Math.max(-1, Math.min(1, data[i])) * 32767;
       if (level > 0.012) { loud += ms; quiet = 0; } else { quiet += ms; if (!talking) loud = 0; }
       if (!talking) { before.push(pcm.buffer); if (before.length > 10) before.shift(); }
-      if (!talking && loud >= 80) { talking = true; this.send({ type: 'speech', on: true }); for (const b of before.splice(0)) this.send(b); return; }
-      if (talking) { this.send(pcm.buffer); if (quiet >= 550) { talking = false; loud = 0; this.send({ type: 'speech', on: false }); } }
+      if (!talking && loud >= 80) { talking = true; this.send({ type: 'speech', on: true }); for (const b of before.splice(0)) sound(b); return; }
+      if (talking) { sound(pcm.buffer); if (quiet >= pause) { talking = false; loud = 0; this.send({ type: 'speech', on: false }); this.sentence?.(); } }
     };
     if (frames) void frames(node.port.onmessage);
   }
