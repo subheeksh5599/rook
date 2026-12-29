@@ -1,9 +1,9 @@
 // Browser side of a Rook call. The app imports CallerSide; the clinic page imports ClinicSide.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/** Chrome sends blurry video for the first seconds of a connection. This asks it to start at a quality IRIS can read. Other browsers ignore it. */
+/** Chrome sends blurry video for the first seconds of a connection. This asks it to start at a quality IRIS can read. It can still go lower, so a weak network is not flooded. Other browsers ignore it. */
 const sharpFromStart = sdp => sdp.split(/(?=^m=)/m).map(part => {
   if (!part.startsWith('m=video')) return part;
-  const extra = 'x-google-start-bitrate=2500;x-google-min-bitrate=800';
+  const extra = 'x-google-start-bitrate=2500';
   for (const [line, id] of part.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000\r?\n/gmi)) {
     const fmtp = new RegExp(`^(a=fmtp:${id} [^\\r\\n]*)`, 'm');
     part = fmtp.test(part) ? part.replace(fmtp, `$1;${extra}`) : part.replace(line, `${line}a=fmtp:${id} ${extra}\r\n`);
@@ -38,10 +38,9 @@ export class CallerSide extends Socket {
   stopVoice() { this.send({ type: 'stop' }); }
   hangUp() { this.send({ type: 'hangup' }); }
 
-  /** Opens one Sign-Speak session. Call it from a tap, before the clinic answers. */
+  /** Opens one Sign-Speak session. Call it from a tap, before the clinic answers. If it drops later, it is opened again. */
   async openSession({ avatar = false, ac: given = null } = {}) {
-    const r = await fetch(`/api/calls/${this.callId}/session`, { method: 'POST', headers: { Authorization: `Bearer ${this.token}` }, body: JSON.stringify({ avatar }) });
-    const s = await r.json(); if (!r.ok) throw new Error(s.error);
+    this.avatar = avatar; this.emit('progress', { step: 'opening' });
     const ac = this.ac = given ?? new AudioContext(); void ac.resume();
     this.into = ac.createMediaStreamDestination();
     // A faint noise floor keeps audio flowing, so the end of a sentence is noticed.
@@ -50,12 +49,23 @@ export class CallerSide extends Socket {
     // A blank picture stands in until the camera is needed.
     const blank = Object.assign(document.createElement('canvas'), { width: 688, height: 512 }), bx = blank.getContext('2d');
     this.blankTimer = setInterval(() => { bx.fillStyle = '#777'; bx.fillRect(0, 0, 688, 512); }, 33);
-    const pc = this.pc = new RTCPeerConnection({ iceServers: s.iceServers }), dc = this.dc = pc.createDataChannel('sign-speak-events');
-    dc.onmessage = e => this.event(JSON.parse(e.data));
+    this.blank = blank.captureStream(30).getVideoTracks()[0];
+    this.on('line.audio', m => this.lineAudio(m.audio)).on('pressed', () => this.stopLine()).on('state', m => { if (m.state !== 'menu' && m.state !== 'hold') this.stopLine(); });
+    this.on('clinic.speech', m => { if (m.on) { this.turn++; this.unmute(); } else this.finishSpeech(); });
+    await this.join(); this.pcm = b => this.clinicPcm(b);
+  }
+  async join() {
+    const r = await fetch(`/api/calls/${this.callId}/session`, { method: 'POST', headers: { Authorization: `Bearer ${this.token}` }, body: JSON.stringify({ avatar: this.avatar }) });
+    const s = await r.json(); if (!r.ok) throw Object.assign(new Error(s.error), { final: r.status === 429 || r.status === 404 });
+    this.emit('progress', { step: 'connecting' });
+    const pc = this.pc = new RTCPeerConnection({ iceServers: s.iceServers }), dc = this.dc = pc.createDataChannel('sign-speak-events'), mine = () => this.pc === pc && !this.leaving;
+    dc.onmessage = e => { if (mine()) this.event(JSON.parse(e.data)); };
+    dc.onclose = () => { if (mine() && this.up) this.lost('data channel closed'); };
     pc.ontrack = e => { if (e.track.kind === 'video') this.emit('avatar', { stream: new MediaStream([e.track]) }); };
-    pc.onconnectionstatechange = () => { if (['failed', 'disconnected'].includes(pc.connectionState)) this.emit('session', { ready: false }); };
+    // A weak network can show as "disconnected" for a few seconds and then recover, so it is given time.
+    pc.onconnectionstatechange = () => { clearTimeout(this.wobble); if (!mine() || !this.up) return; if (pc.connectionState === 'failed') this.lost('connection failed'); else if (pc.connectionState === 'disconnected') this.wobble = setTimeout(() => { if (mine() && pc.connectionState !== 'connected') this.lost('no connection for 5 seconds'); }, 5000); };
     pc.addTrack(this.into.stream.getAudioTracks()[0], this.into.stream);
-    this.blank = blank.captureStream(30).getVideoTracks()[0]; this.video = pc.addTrack(this.blank, new MediaStream([this.blank]));
+    this.video = pc.addTrack(this.blank, new MediaStream([this.blank]));
     const admitted = this.next(m => m.type === 'session.admitted' || (m.type === 'error' && m.fatal), 90_000);
     await pc.setLocalDescription(await pc.createOffer());
     await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); }), sleep(2500)]);
@@ -63,13 +73,24 @@ export class CallerSide extends Socket {
     if (a.status !== 201) throw new Error('Could not open the signing session.');
     this.leave = () => fetch(new URL(a.headers.get('Location'), s.url), { method: 'DELETE', keepalive: true, headers: { Authorization: `Bearer ${s.secret}` } }).catch(() => {});
     await pc.setRemoteDescription({ type: 'answer', sdp: sharpFromStart(await a.text()) });
-    const ok = await admitted; if (ok?.type !== 'session.admitted') { this.closeSession(); throw new Error(ok?.error?.message ?? 'The signing session did not start.'); }
-    this.pcm = b => this.clinicPcm(b);
-    this.on('line.audio', m => this.lineAudio(m.audio)).on('pressed', () => this.stopLine()).on('state', m => { if (m.state !== 'menu' && m.state !== 'hold') this.stopLine(); });
-    this.on('clinic.speech', m => { if (m.on) { this.turn++; this.unmute(); } else this.finishSpeech(); });
-    this.emit('session', { ready: true });
+    const ok = await admitted; if (ok?.type !== 'session.admitted') throw Object.assign(new Error(ok?.error?.message ?? 'The signing session did not start.'), { final: /credit|quota|suspended/.test(ok?.error?.code ?? '') });
+    this.up = true; this.pending = false; this.muted = false; this.emit('session', { ready: true });
   }
-  async closeSession() { clearInterval(this.blankTimer); await this.leave?.(); this.pc?.close(); this.pc = null; this.ac?.close(); }
+  /** The connection is gone. Says so, then opens a new one. */
+  async lost(why, final = false) {
+    if (this.reviving || this.leaving) return; this.reviving = true; this.up = false; this.gen = (this.gen ?? 0) + 1; clearTimeout(this.wobble);
+    this.send({ type: 'trouble', what: why.slice(0, 150) });
+    for (const x of this.waits) x.r(null); this.waits.clear();
+    for (let i = 0; i < 4 && !final && !this.leaving; i++) {
+      this.emit('session', { ready: false, again: true }); await sleep(i * 2000);
+      const old = this.pc; void this.leave?.(); this.leave = null; this.pc = null; old?.close();
+      try { await this.join(); this.reviving = false; this.send({ type: 'trouble', what: `back after ${i + 1} tries` }); return; } catch (e) { final = Boolean(e.final); this.send({ type: 'trouble', what: `could not reopen: ${e.message}`.slice(0, 150) }); }
+    }
+    this.reviving = false; if (!this.leaving) this.emit('session', { ready: false, again: false });
+  }
+  /** Resolves to true once signing can be read. */
+  whenUp(ms = 25_000) { return this.up ? Promise.resolve(true) : new Promise(r => { const h = e => { if (e.detail.ready || !e.detail.again) done(e.detail.ready); }, done = v => { this.removeEventListener('session', h); r(v); }; this.addEventListener('session', h); setTimeout(() => done(Boolean(this.up)), ms); }); }
+  async closeSession() { this.leaving = true; this.up = false; clearInterval(this.blankTimer); await this.leave?.(); this.pc?.close(); this.pc = null; this.ac?.close(); }
 
   event(m) {
     for (const x of [...this.waits]) if (x.f(m)) { this.waits.delete(x); x.r(m); }
@@ -78,8 +99,10 @@ export class CallerSide extends Socket {
     if (m.type === 'asr.transcript.delta') this.emit('clinic.partial', { text: m.text });
     if (m.type === 'asr.transcript.done' && m.text) this.send({ type: 'heard', text: m.text });
     if (m.type === 'slr.transcript.delta') this.emit('signing.partial', { text: m.text });
-    if (m.type === 'error') this.emit('session.error', { message: m.error?.message, fatal: m.fatal });
-    if (m.type === 'session.ended') this.emit('session', { ready: false });
+    if (m.type === 'session.waiting') this.emit('progress', { step: 'waiting', ahead: m.queue_position ?? null });
+    if (m.type === 'slg.render.started') this.emit('avatar.signing', {});
+    if (m.type === 'error') { this.why = `${m.error?.code ?? ''} ${m.error?.message ?? ''}`.trim(); if (!m.fatal) this.send({ type: 'trouble', what: this.why.slice(0, 150) || 'error' }); else if (this.up) this.lost(`fatal ${this.why}`, /credit|quota|suspended/.test(m.error?.code ?? '')); }
+    if (m.type === 'session.ended' && this.up) this.lost(`session ended: ${m.reason}`);
   }
   next(f, ms) { return new Promise(r => { const x = { f, r }; this.waits.add(x); setTimeout(() => { if (this.waits.delete(x)) r(null); }, ms); }); }
   tell(m) { if (this.dc?.readyState === 'open') this.dc.send(JSON.stringify({ event_id: crypto.randomUUID(), ...m })); }
@@ -93,8 +116,8 @@ export class CallerSide extends Socket {
   async stopSigning() {
     await sleep(250); // the last sign is still on its way
     const done = this.next(m => m.type === 'slr.transcript.done', 9000); this.tell({ type: 'slr.stop' });
-    const m = await done; await this.video.replaceTrack(this.blank);
-    this.send({ type: 'signed', text: m?.text ?? '' }); return m?.text ?? '';
+    const gen = this.gen, m = await done; if (gen !== this.gen || !this.up) return null; // the connection dropped, so there is nothing to judge
+    await this.video.replaceTrack(this.blank); this.send({ type: 'signed', text: m?.text ?? '' }); return m?.text ?? '';
   }
 
   clinicPcm(buf) {

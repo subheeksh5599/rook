@@ -16,6 +16,10 @@ export const clock = (s: string) => s
   .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}(?::\d\d)?)(?: o'clock)? (?:in the (morning|afternoon|evening)|at night)\b/gi, (_m, n: string, part?: string) => `${n} ${part?.toLowerCase() === 'morning' ? 'AM' : 'PM'}`)
   .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?= [AP]M\b)/gi, w => String(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'].indexOf(w.toLowerCase()) + 1))
   .replace(/\b(1[3-9]|2[0-3]):(\d\d)\b/g, (_m, h: string, m: string) => `${Number(h) - 12}${m === '00' ? '' : `:${m}`} PM`);
+/** The translator is clear but stiff. These are the same questions, the way people ask them. */
+export const natural = (s: string) => s
+  .replace(/\b(?:is|does|would|will) (?:it|that|this)(?: be)? (?:good|well|okay|ok|fine|right|convenient|suitable|suit|come (?:well|good)|work(?: well| out)?)(?: (?:for|with|to))? you\?/gi, m => (/^[A-Z]/.test(m) ? 'D' : 'd') + 'oes that work for you?')
+  .replace(/\bdo you want (it|that|this)\?/gi, (m, w: string) => `${/^[A-Z]/.test(m) ? 'W' : 'w'}ould you like ${w.toLowerCase()}?`);
 const hard = (s: string) => new Set([...facts(clock(s))].filter(f => /^\d|day$|^(am|pm|january|february|march|april|may|june|july|august|september|october|november|december|tomorrow|today|tonight)$/.test(f)));
 const NOT = /\b(not|no|never|nothing|none|without|neither|nor)\b|n[’']t\b/i;
 
@@ -70,7 +74,7 @@ export class Tongue {
 
   /** Their language to English. The days they named are checked against the calendar names for that language. */
   async in(text: string): Promise<{ text: string; unsure: string | null }> {
-    const en = clock(await this.go(text, this.lang, 'en')).replace(/\b\d(?: \d){2,}\b/g, n => n.replace(/ /g, '')), // "4 7 1 9" is one number
+    const en = natural(clock(await this.go(text, this.lang, 'en'))).replace(/\b\d(?: \d){2,}\b/g, n => n.replace(/ /g, '')), // "4 7 1 9" is one number
        low = text.toLowerCase();
     const said = DAYS.filter((_d, i) => new RegExp(`(?<!\\p{L})${new Intl.DateTimeFormat(this.lang, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + i))).toLowerCase()}(?!\\p{L})`, 'u').test(low));
     const got = DAYS.filter(d => facts(en).has(d)), odd = said.filter(d => !got.includes(d));

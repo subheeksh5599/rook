@@ -14,7 +14,7 @@ h1 { font-size: clamp(2.1rem, 7vw, 3rem); } h2 { font-size: 1.75rem; }
 main { flex: 1; width: 100%; padding: 0 clamp(12px, 3vw, 40px) 32px; }
 .one { max-width: 640px; margin: 0 auto; display: grid; gap: 20px; align-content: start; }
 .two { max-width: 1240px; margin: 0 auto; }
-.two.on { display: grid; gap: 20px; } @media (min-width: 900px) { .two.on { grid-template-columns: 1fr 1fr; align-items: start; } }
+.two.on { display: grid; gap: 20px; } @media (min-width: 900px) { .two.on { grid-template-columns: 1fr 1fr; align-items: stretch; } .two.on .side { height: calc(100dvh - 112px); min-height: 560px; } .two.on .main { overflow-y: auto; min-height: 0; } .two.on .main > * { flex-shrink: 0; } .two.on .other[data-state=live] .main > .talk { flex: 0 1 auto; min-height: 120px; max-height: none; } .two.on .main { gap: 14px; } }
 .intro { max-width: 760px; display: grid; gap: 22px; padding-top: 5vh; } .intro h1 { font-size: clamp(3rem, 11vw, 6rem); } .intro > p { max-width: 46ch; }
 .side { background: var(--white); border-radius: 32px; overflow: hidden; display: flex; flex-direction: column; min-height: min(680px, 80dvh); }
 .side header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; min-height: 72px; background: var(--ink); color: var(--white); }
@@ -24,7 +24,7 @@ main { flex: 1; width: 100%; padding: 0 clamp(12px, 3vw, 40px) 32px; }
 .caller[data-state=menu] .main, .caller[data-state=hold] .main, .caller[data-state=ringing] .main { background: var(--sky); }
 .caller[data-state=your_turn] .main { background: var(--mint); }
 .caller[data-state=incoming] .main, .other[data-state=ringing] .main { background: var(--tomato); }
-.caller[data-state=done] .main { background: var(--yellow); }
+.caller[data-state=done] .main, .caller[data-state=refused] .main, .caller[data-state=followup] .main { background: #fff3c4; }
 .other .main { background: #e6f6ff; }
 .b { min-height: 52px; padding: 12px 20px; border: 0; border-radius: 18px; background: var(--white); color: var(--ink); font: 700 1.0625rem/1.2 var(--text); cursor: pointer; box-shadow: inset 0 0 0 2px var(--ink); touch-action: manipulation; }
 .b:active { transform: scale(.98); } .b:disabled { opacity: .55; cursor: not-allowed; }
@@ -50,6 +50,10 @@ fieldset { border: 0; padding: 0; display: grid; gap: 10px; } legend { padding: 
 .signer.on { display: grid; gap: 10px; } .preview, .avatar { width: 100%; max-height: 340px; object-fit: cover; border-radius: 22px; background: var(--ink); display: block; } .mirror { transform: scaleX(-1); } .avatar { max-height: 260px; object-fit: contain; }
 .show-as { display: flex; align-items: center; gap: 8px; } .show-as .lab { margin-right: 4px; } .show-as button { min-height: 44px; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 14px; background: var(--white); color: var(--ink); font: 700 1.0625rem/1.1 var(--text); cursor: pointer; } .show-as [aria-checked=true] { background: var(--ink); color: var(--white); }
 .signed { display: grid; gap: 8px; } .signed .avatar { max-height: 230px; } .under { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .under .b { width: auto; flex: none; }
+.side[data-state=done] .talk, .side[data-state=refused] .talk, .side[data-state=followup] .talk { max-height: none; overflow: visible; }
+.kept { background: var(--white); border-radius: 18px; padding: 14px 18px; display: grid; gap: 6px; } .kept .conf b { font-size: 2.6rem; }
+.stage { position: relative; border-radius: 22px; overflow: hidden; background: #e6f6ff; min-height: 170px; } .stage .avatar { opacity: 0; max-height: 190px; background: transparent; } .stage.seen .avatar { opacity: 1; } .soon { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; } .stage.seen .soon { display: none; }
+.load { display: grid; gap: 10px; } .bar-run { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--ink) 0 30%, var(--white) 30%) 0 / 200% 100%; animation: run 1.4s linear infinite; } @keyframes run { from { background-position: 140% 0; } to { background-position: -60% 0; } }
 .partial { font-size: 1.25rem; font-weight: 700; min-height: 1.5em; } .mascot svg { height: 150px; display: block; }
 .conf { display: grid; } .conf b { font: 400 4rem/1 var(--display); }
 .mic { display: flex; align-items: center; gap: 10px; font-weight: 700; } .meter { width: 60px; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #0b7a4b calc(var(--l, 0) * 100%), #c9d6df 0); }

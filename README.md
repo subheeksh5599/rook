@@ -25,7 +25,7 @@ In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in abo
 [![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/WlohVA4LUWs)
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-working%20prototype-brightgreen)
-[![Tests](https://img.shields.io/badge/tests-71%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-75%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -258,6 +258,8 @@ sequenceDiagram
 
 ## Limitations
 
+- If the signing connection drops, Rook says so and reconnects by itself. In our forced drops it took about 3 seconds. Typing and tapping keep working meanwhile.
+- IRIS often left out "Mom" when our avatar signed it, so check your first words before the call starts. You can edit them.
 - Recognition will make mistakes. Names, numbers, dates, prices and "not" are checked before they are spoken.
 - Someone may still hang up on an AI assistant.
 - Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
@@ -302,15 +304,15 @@ You need an account with the phone service and an address where the internet can
 
 ## Tests
 
-`npm test` runs 71 tests without using API credit.
+`npm test` runs 75 tests without using API credit.
 
 | Suite | Tests | What it covers |
 |---|---|---|
-| [call.test.ts](test/call.test.ts) | 28 | Menus, hold, questions, misheard words, call backs and who may do what |
+| [call.test.ts](test/call.test.ts) | 31 | Menus, hold, questions, misheard words, goodbyes, call backs and who may do what |
 | [planner.test.ts](test/planner.test.ts) | 17 | Sorting offers, private questions, prices, small talk, and keeping every word of a request |
 | [gate.test.ts](test/gate.test.ts) | 8 | What Rook may and may not say |
 | [phone.test.ts](test/phone.test.ts) | 6 | Ringing, picking up, sound both ways, no answer and hanging up |
-| [tongue.test.ts](test/tongue.test.ts) | 12 | Spanish and French calls, polite and casual wording, changed details and failed translations |
+| [tongue.test.ts](test/tongue.test.ts) | 13 | Spanish and French calls, polite and casual wording, changed details and failed translations |
 
 ## Project layout
 

@@ -12,7 +12,7 @@ p.on('pageerror', e => console.log('PAGE ERROR', e.message)); const me = p.locat
 const side = async n => { if (narrow) await p.locator('.tabs button').nth(n).click(); };
 try {
   const t0 = Date.now(); await p.goto(`${base}/try/`); await p.locator(`[data-kind=${kind}]`).click(); await me.getByRole('button', { name: 'Call now' }).click({ timeout: 60000 }); console.log('ready to call', Date.now() - t0, 'ms');
-  await side(1); await them.getByRole('button', { name: 'Answer' }).click({ timeout: 60000 }); await p.waitForTimeout(1500); await them.getByText('Just talk').waitFor({ timeout: 60000 }); await p.waitForTimeout(700);
+  await side(1); await them.getByRole('button', { name: 'Answer' }).click({ timeout: 60000 }); await p.waitForTimeout(1500); await them.getByText(/Just talk|Hable normalmente/).waitFor({ timeout: 60000 }); await p.waitForTimeout(700);
   await them.locator('button', { hasText: { dentist: 'Sure. Can I have', dentista: 'Claro.', mum: 'Hi love' }[kind] }).first().click(); await side(0); await me.locator('.q').first().waitFor({ timeout: 30000 }); await p.screenshot({ path: `${out}/${kind}-${width}-text.png` });
   await me.getByRole('radio', { name: 'Sign language' }).click(); const t1 = Date.now();
   const look = () => p.evaluate(() => { const v = document.querySelector('.caller video.avatar'); if (!v?.videoWidth) return null; const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 64, 48); return [...x.getImageData(0, 0, 64, 48).data]; });

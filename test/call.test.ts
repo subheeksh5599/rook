@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { WebSocket } from 'ws';
-import { Call, MENU, type Out, type Role, type Timing } from '../server/call.ts';
+import { BYE, Call, MENU, type Out, type Role, type Timing } from '../server/call.ts';
 import { createServer } from '../server/http.ts';
 import type { Voice } from '../server/signspeak.ts';
 import { plan } from './plan.ts';
@@ -10,7 +10,7 @@ import { tidy } from '../server/reader.ts';
 
 const made: string[] = [];
 const voice: Voice = { prepare: t => { made.push(t); return Buffer.from(t).toString('hex').padEnd(40, '0').slice(0, 40); }, get: () => Promise.resolve(Buffer.from('mp3')) };
-const fast: Timing = { answerMs: 80, nudgeMs: 60, settleMs: 2, recheckMs: 10, holdMs: 60, menuRepeatMs: 1000, joinMs: 60 };
+const fast: Timing = { answerMs: 80, nudgeMs: 60, settleMs: 2, recheckMs: 10, holdMs: 60, menuRepeatMs: 1000, joinMs: 60, byeMs: 20 };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 function call(timing: Partial<Timing> = {}, withMenu = false, transcribe?: (b: Buffer) => Promise<string>) {
   const out: { to: Role; msg: Out }[] = [];
@@ -171,4 +171,19 @@ test('the server keeps each side to its own actions', async t => {
     clinic.w.send(Buffer.alloc(640)); await wait(20); assert.ok(caller.got.some(m => m.type === 'pcm' && m.n === 640));
     caller.w.close(); clinic.w.close();
   });
+});
+test('a call back keeps the first booking, even when nothing new is booked', async () => {
+  const { c, out } = live(); await say(c, 'We have Tuesday at 3 PM. Would that work?'); c.choose('Yes, Tuesday 3 PM works for me.', 'tap', c.question!.id); await say(c, 'Your confirmation number is 4719.'); assert.equal(c.state, 'done');
+  c.callBack(); c.accept(); c.speech(true); c.speech(false); await say(c, 'Hi, Monday at 10 AM just opened up. Would you like it?'); c.choose('No, that does not work for me.', 'type', null); c.hangUp('clinic');
+  assert.equal(c.state, 'done'); assert.equal(c.earlier?.confirmation, '4719'); assert.equal(c.earlier?.approved, 'Yes, Tuesday 3 PM works for me.'); assert.match(c.result!.summary, /Nothing new was booked/); assert.equal(c.result!.confirmation, null);
+  assert.equal((out.filter(o => o.msg.type === 'state').at(-1)!.msg.earlier as { confirmation: string }).confirmation, '4719'); assert.equal((c.export().earlier as { confirmation: string }).confirmation, '4719');
+});
+test('a chat ends by itself only when both have said goodbye', async () => {
+  const open = async () => { const x = call(); x.c.setPlan({ ...x.c.gate.plan, talk: true }); x.c.start(); x.c.pickUp(); return x; };
+  const a = await open(); await say(a.c, 'Okay, see you soon. Bye!'); await wait(40); assert.notEqual(a.c.state, 'done'); a.c.choose('I love you. See you soon.', 'type', null); await wait(50); assert.equal(a.c.state, 'done'); assert.match(a.c.result!.summary, /both said goodbye/);
+  const b = await open(); b.c.choose('Goodbye.', 'type', null); await say(b.c, 'Bye! Oh wait, are you coming on Sunday?'); await wait(50); assert.notEqual(b.c.state, 'done'); b.c.dispose();
+  for (const t of ['I will see you on Sunday, can you bring the cake?', 'How is work?']) assert.ok(!BYE.test(t) || /\?/.test(t)); assert.ok(!BYE.test('I am fine. How are you?'));
+});
+test('a phone menu nobody can hear does not hold the call up forever', async () => {
+  const { c, out } = call({ menuRepeatMs: -10_980 }, true); c.start(); await wait(70); assert.equal(c.state, 'hold'); assert.equal(out.filter(o => o.msg.type === 'pressed').length, 1); assert.equal(out.find(o => o.msg.type === 'pressed')!.msg.keys, '1'); c.dispose();
 });

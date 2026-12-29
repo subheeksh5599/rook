@@ -25,14 +25,18 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     return camera;
   }
   async function begin() { const c = await cam(); await side.startSigning(c.getVideoTracks()[0]); S.reading = 'camera'; S.partial = ''; }
-  async function finish() { S.reading = 'wait'; draw(); const text = await side.stopSigning(); S.reading = false; closeCam(); return text; }
+  async function finish(clip = false) { S.reading = 'wait'; draw(); const text = await side.stopSigning(); S.reading = false; closeCam(); if (text === null && !clip) throw new Error('The connection dropped while you were signing. Please sign it again.'); return text; }
   const closeCam = () => { camera?.getTracks().forEach(t => t.stop()); camera = null; };
   /** Plays a signed clip to IRIS exactly as a camera would. */
-  async function clip(name) {
+  async function clip(name, again = true) {
+    if (!await side.whenUp()) throw new Error('Signing is not connected. You can still type or tap.'); const gen = side.gen; let text;
     const v = await load(`/clips/${name}.mp4`), c = h('canvas', { width: 688, height: 512, class: 'preview' }), x = c.getContext('2d');
     x.drawImage(v, 0, 0, 688, 512); const id = setInterval(() => x.drawImage(v, 0, 0, 688, 512), 33);
     S.reading = 'clip'; S.partial = ''; S.canvas = c; draw();
-    try { await side.startSigning(c.captureStream(30).getVideoTracks()[0]); await v.play(); await new Promise(r => { v.onended = r; }); return await finish(); } finally { clearInterval(id); S.reading = false; URL.revokeObjectURL(v.src); }
+    try { await side.startSigning(c.captureStream(30).getVideoTracks()[0]); await v.play(); await new Promise(r => { v.onended = r; }); text = await finish(true); } finally { clearInterval(id); S.reading = false; URL.revokeObjectURL(v.src); }
+    if (text !== null && gen === side.gen) return text;
+    if (again) { draw(); return clip(name, false); } // the connection dropped halfway, so it is signed again
+    throw new Error('Signing is not connected. You can still type or tap.');
   }
   function signer(onText, names) {
     if (S.reading) {
@@ -40,45 +44,52 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       return h('div', { class: 'signer on' }, view, h('p', { class: 'partial' }, S.reading === 'wait' ? 'Reading…' : S.partial || (sample ? 'Maya is signing. IRIS is reading.' : 'Sign now.')),
         S.reading === 'camera' && btn('Done signing', () => finish().then(onText).then(draw).catch(fail), 'go'), sample && h('p', { class: 'fine' }, 'Signed by a computer-generated avatar'));
     }
-    if (names) return h('div', { class: 'clips' }, h('p', { class: 'lab' }, 'Pick what Maya signs'), h('ul', {}, names.map(([n, text]) => h('li', {}, btn(text, () => { S.error = ''; clip(n).then(onText).then(draw).catch(fail); }, 'chip')))));
+    if (names) return h('div', { class: 'clips' }, h('p', { class: 'lab' }, 'Pick what Maya signs'), h('ul', {}, names.map(([n, text]) => h('li', {}, btn(text, () => { S.error = ''; clip(n).then(onText).then(draw).catch(fail); }, 'chip', { disabled: !S.ready || Boolean(S.busy) })))));
     return btn('Sign it', busy('Opening the camera…', begin), 'go big', { disabled: !S.ready || Boolean(S.busy) });
   }
 
   // ---- the call ----
   async function connect(ac) {
-    const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk && !S.lang, ...(S.lang && !S.phone ? { lang: S.lang } : {}), ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
+    loadFrom = Date.now(); const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk && !S.lang, ...(S.lang && !S.phone ? { lang: S.lang } : {}), ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
     call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim(), phone: S.phone, lang: S.lang });
     side.openSession({ avatar: true, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
   }
   async function gotRequest(text) {
     if (!text || text.length < 3) throw new Error('Rook could not read that. Please try again, or type it.');
+    S.busy = 'Writing what Rook will say…'; draw();
     if (S.talk) { S.goal = text; S.questions = []; } else { const b = await post('/api/brief', { request: text, name: S.name.trim() }); S.goal = b.goal; S.questions = b.questions; }
-    S.signed = text; S.screen = 'plan'; sendPlan();
+    S.signed = text; S.busy = ''; S.error = ''; S.screen = 'plan'; sendPlan();
   }
   const sendPlan = () => side.send({ type: 'plan', plan: { name: S.name.trim(), goal: S.goal.trim(), notes: S.notes.trim(), talk: S.talk, sayDeaf: S.sayDeaf, ...(S.gender ? { gender: S.gender } : {}), shared: S.shared.filter(s => s.value.trim()) } });
   function wire() {
-    side.on('snapshot', m => { S.state = m.state; S.question = m.question; S.draft = m.draft; S.lines = m.transcript; S.result = m.result; if (m.state !== 'plan') S.screen = 'call'; draw(); })
+    side.on('snapshot', m => { S.state = m.state; S.question = m.question; S.draft = m.draft; S.lines = m.transcript; S.result = m.result; S.earlier = m.earlier; if (m.state !== 'plan') S.screen = 'call'; draw(); })
       .on('plan', m => { S.opening = m.opening; S.theirs = m.theirs ?? ''; S.back = m.back ?? ''; S.warning = m.warning ?? ''; if (S.screen === 'plan') { const p = main.querySelector('[data-opening]'); if (p) { p.textContent = m.opening; main.querySelector('[data-theirs]')?.replaceChildren(...translated()); } else draw(); } })
-      .on('state', m => { const was = S.state; S.state = m.state; S.result = m.result; S.screen = 'call'; if (was !== m.state && !['live', 'your_turn'].includes(was)) since = Date.now(); if (m.state === 'incoming' || (m.state === 'live' && was === 'ringing')) flash(); if (['done', 'refused', 'followup'].includes(m.state)) { S.question = null; S.draft = null; } draw(); })
+      .on('state', m => { const was = S.state; S.state = m.state; S.result = m.result; S.earlier = m.earlier; S.screen = 'call'; if (was !== m.state && ['incoming', 'ringing', 'done'].includes(m.state)) S.error = ''; if (was !== m.state && !['live', 'your_turn'].includes(was)) since = Date.now(); if (m.state === 'incoming' || (m.state === 'live' && was === 'ringing')) flash(); if (['done', 'refused', 'followup'].includes(m.state)) { S.question = null; S.draft = null; } draw(); })
       .on('said', m => { S.lines.push(m); S.hearing = ''; if (m.who === 'clinic') sign(m.text); draw(); })
       .on('corrected', m => { const l = S.lines.findLast(l => l.text === m.from); if (l) l.text = m.text; draw(); })
-      .on('voice', m => { S.lines.push({ at: Date.now(), who: 'rook', text: m.text, theirs: m.theirs, kind: m.kind }); draw(); })
-      .on('question', m => { S.question = m; turnEnds = Date.now() + (m.leftMs ?? 45000); S.draft = null; alert.textContent = m.short; draw(); })
+      .on('voice', m => { if (m.kind === 'approved') { S.error = ''; S.draft = null; } S.lines.push({ at: Date.now(), who: 'rook', text: m.text, theirs: m.theirs, kind: m.kind }); draw(); })
+      .on('question', m => { S.error = ''; S.question = m; turnEnds = Date.now() + (m.leftMs ?? 45000); S.draft = null; alert.textContent = m.short; draw(); })
       .on('question.cleared', () => { S.question = null; draw(); })
-      .on('draft', m => { S.draft = m; draw(); }).on('draft.cleared', () => { S.draft = null; draw(); })
+      .on('draft', m => { S.error = ''; S.draft = m; draw(); }).on('draft.cleared', () => { S.draft = null; draw(); })
       .on('unreadable', () => { S.error = 'Rook could not read that. Try again, or pick or type an answer.'; draw(); })
       .on('signing.partial', m => { S.partial = m.text; const p = main.querySelector('.partial'); if (p) p.textContent = m.text; })
       .on('clinic.speech', m => { S.talking = m.on; draw(); })
-      .on('avatar', m => { stream = m.stream; view.srcObject = stream; draw(); })
-      .on('session', m => { S.ready = m.ready; if (!m.ready) S.error = 'The signing connection dropped. You can still type or tap.'; draw(); })
-      .on('session.error', m => { if (m.fatal) S.error = 'Signing stopped working. You can still type or tap.'; draw(); })
+      .on('avatar', m => { stream = m.stream; seen = false; view.srcObject = stream; draw(); })
+      .on('progress', m => { S.step = m; if (S.screen === 'say') draw(); })
+      .on('session', m => { S.ready = m.ready; S.again = !m.ready && m.again; if (m.ready) { if (S.error === GONE) S.error = ''; } else if (!m.again) S.error = GONE; draw(); })
       .on('link', m => { S.offline = !m.up; draw(); })
       .on('error', m => fail(new Error(m.message)));
   }
   // Their last words, signed by the avatar. The caller can switch this on or off at any moment of the call.
+  const GONE = 'Signing is not connected. You can still type or tap.';
   const sign = text => { if (text) S.heard = text; if (S.avatar && S.heard && S.ready) side.tell({ type: 'slg.render', text: S.heard }); };
+  // The avatar's picture is dark until its first frame arrives, so a note stands in until there is something to see.
+  let seen = false; const small = h('canvas', { width: 16, height: 12 }), sx = small.getContext('2d', { willReadFrequently: true });
+  const bright = () => { if (!view.videoWidth) return false; sx.drawImage(view, 0, 0, 16, 12); const d = sx.getImageData(0, 0, 16, 12).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length / 4 * 3) > 24; };
+  setInterval(() => { if (S.avatar && stream && !seen && bright()) { seen = true; box.classList.add('seen'); } }, 120);
   const showAs = on => { S.avatar = on; localStorage.setItem('rook-avatar', on ? '1' : '0'); draw(); if (on) sign(); };
   const view = h('video', { class: 'avatar', autoplay: true, muted: true, playsInline: true, 'aria-label': 'Avatar signing their words in ASL' });
+  const box = h('div', { class: 'stage' }, view, h('p', { class: 'soon' }, 'The signer is getting ready…'));
   const chooser = () => h('div', { class: 'show-as', role: 'radiogroup', 'aria-label': 'Show their words as' }, h('span', { class: 'lab' }, 'Their words'), [[false, 'Text'], [true, 'Sign language']].map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.avatar === v), onclick: () => showAs(v) }, t)));
   const flash = () => { navigator.vibrate?.([200, 100, 200]); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); };
 
@@ -103,7 +114,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     say: () => {
       const box = h('textarea', { rows: 3, maxLength: 300, value: S.typed ?? '', oninput: e => { S.typed = e.target.value; } });
       return [h('h1', {}, sample ? 'Maya signs what she needs' : S.talk ? 'What do you want to say first?' : 'What do you need?'),
-        S.ready || S.noSigning ? null : h('p', { class: 'wait' }, 'Getting the signing connection ready. This can take 15 seconds.'),
+        S.ready || S.noSigning ? null : h('div', { class: 'load', role: 'status' }, h('p', { class: 'wait' }, S.step?.step === 'waiting' ? (S.step.ahead ? `Waiting for a free signing line. You are number ${S.step.ahead}.` : 'Almost there. Sign-Speak is getting a signing line ready…') : S.step?.step === 'connecting' ? 'Connecting to Sign-Speak…' : 'Rook is getting ready…'), h('i', { class: 'bar-run' }), h('p', { class: 'fine' }, 'This usually takes 5 to 15 seconds. ', h('span', { class: 'secs' }))),
         (S.ready || S.reading) && signer(t => gotRequest(t), S.reading || !sample ? null : [[sample.request, sample.requestText]]),
         !S.reading && !sample && h('form', { class: 'type', onsubmit: e => { e.preventDefault(); if (S.typed?.trim()) busy('Reading…', () => gotRequest(S.typed.trim()))(); } }, field('Or type it', box), h('button', { class: 'b', disabled: Boolean(S.busy) }, 'Use this'))];
     },
@@ -128,21 +139,23 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         h('h1', {}, s === 'refused' ? 'They would not continue' : s === 'followup' ? 'They need an answer later' : S.result?.confirmation ? 'Done!' : 'Call ended'),
         S.result?.confirmation && h('p', { class: 'conf' }, h('span', {}, 'Confirmation number'), h('b', {}, S.result.confirmation)),
         S.result?.approved && h('p', {}, h('span', { class: 'lab' }, sample ? 'Maya approved: ' : 'You approved: '), `“${S.result.approved}”`), !S.result?.confirmation && S.result?.summary && h('p', {}, S.result.summary),
+        S.earlier && S.earlier.confirmation !== S.result?.confirmation && h('div', { class: 'kept' }, h('p', { class: 'lab' }, 'From the first call'), h('p', { class: 'conf' }, h('span', {}, 'Confirmation number'), h('b', {}, S.earlier.confirmation)), S.earlier.approved && h('p', {}, `“${S.earlier.approved}”`)),
         talk(true), h('div', { class: 'row' }, btn('Save the record', save), btn('New call', () => { side.closeSession().catch(() => {}); side.end(); location.reload(); }, 'go'))];
       if (s === 'menu' || s === 'hold' || s === 'ringing') return [mascot(), h('h1', {}, s === 'menu' ? 'Rook is in the phone menu' : s === 'hold' ? 'Rook is waiting on hold' : S.phone ? 'Their phone is ringing' : S.talk ? 'Calling' : 'Someone is about to answer'), h('p', {}, s === 'ringing' ? 'Your screen will flash when they pick up.' : 'Your camera is off. You can look away.'), talk()];
       const q = S.question, names = sample?.answers ?? null;
       return [
-        stream && S.ready && !S.reading && !S.draft && chooser(),
-        S.avatar && stream && S.ready && !S.reading && !S.draft && h('div', { class: 'signed' }, view, h('div', { class: 'under' }, h('span', { class: 'fine' }, 'Computer-generated signing'), S.heard && btn('Sign it again', () => sign(), 'small'))),
+        S.again && h('p', { class: 'wait', role: 'status' }, 'The signing connection dropped. Rook is reconnecting. You can still type or tap.'),
+        stream && (S.ready || S.again) && !S.reading && !S.draft && chooser(),
+        S.avatar && stream && (S.ready || S.again) && !S.reading && !S.draft && h('div', { class: 'signed' }, box, h('div', { class: 'under' }, h('span', { class: 'fine' }, 'Computer-generated signing'), S.heard && btn('Sign it again', () => sign(), 'small'))),
         talk(),
         q && !S.draft && !S.reading && h('div', { class: 'ask' }, h('p', { class: 'lab' }, 'They ask', h('span', { class: 'left' })), h('p', { class: 'q' }, q.short), q.unsure && h('p', { class: 'warn' }, `Rook is not sure if they said ${q.unsure}.`),
           q.options.length > 0 && h('div', { class: 'opts' }, q.options.map(o => btn(o, () => side.choose(o, q.id), 'opt')))),
         S.draft ? h('div', { class: 'ask' }, h('p', { class: 'lab' }, sample ? 'Rook read Maya’s signing as' : 'Rook read your signing as'), h('p', { class: 'q' }, S.draft.text), S.draft.theirs && [h('p', { class: 'theirs', lang: S.lang }, h('b', {}, `${tongue()}: `), S.draft.theirs), h('p', { class: 'fine' }, `Translated back: “${S.draft.back}”`)], S.draft.warning && h('p', { class: 'warn' }, S.draft.warning), h('div', { class: 'row' }, btn('Say it', () => side.confirm(S.draft.id), 'go big'), btn('Not that', () => side.discard())))
-          : h('div', { class: 'reply' }, (S.ready || S.reading) && signer(() => {}, S.reading ? null : names), !S.reading && typing()),
+          : h('div', { class: 'reply' }, (S.ready || S.reading || S.again) && signer(() => {}, S.reading ? null : names), !S.reading && typing()),
         S.lines.at(-1)?.who === 'rook' && btn('Stop Rook’s voice', () => side.stopVoice(), 'small')];
     },
   };
-  let go, planTimer = 0;
+  let go, planTimer = 0, loadFrom = Date.now();
   const ok = () => S.talk !== null && S.name.trim().length > 0 && !S.busy && (!S.phone || (S.number.replace(/\D/g, '').length > 7 && S.code.length > 0));
   const later = () => { clearTimeout(planTimer); planTimer = setTimeout(sendPlan, 250); };
   const input = h('input', { maxLength: 400, 'aria-label': 'Type a reply', placeholder: 'Type a reply' });
@@ -163,11 +176,12 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     if (S.screen !== 'call' && main.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && S.screen === main.dataset.screen && !S.busy && !S.error) { if (S.screen !== 'say' || S.ready === main.ready) return; }
     root.dataset.state = S.screen === 'call' ? S.state : S.screen; main.dataset.screen = S.screen; main.ready = S.ready;
     status.textContent = S.offline && call ? 'Reconnecting…' : S.screen === 'call' ? LABEL[S.state] ?? '' : sample ? 'Maya’s phone' : 'New call'; end.hidden = !on;
+    const top = main.dataset.was === `${S.screen}${S.state}` ? main.scrollTop : 0; main.dataset.was = `${S.screen}${S.state}`;
     main.replaceChildren(...[S.error && h('p', { class: 'err', role: 'alert' }, S.error), S.busy && h('p', { class: 'wait', role: 'status' }, S.busy), ...screens[S.screen]()].filter(Boolean).flat());
-    if (typingNow && main.contains(input)) input.focus();
+    if (typingNow && main.contains(input)) input.focus(); main.scrollTop = top;
     const t = main.querySelector('.talk'); if (t && S.screen === 'call' && !['done', 'refused', 'followup'].includes(S.state)) t.scrollTop = t.scrollHeight;
     main.querySelectorAll('video').forEach(v => v.play?.().catch(() => {}));
-    clearInterval(tick); const beat = () => { time.textContent = on && since ? clock(Date.now() - since) : ''; const l = main.querySelector('.left'); if (l) l.textContent = ` ${clock(turnEnds - Date.now())} left`; }; beat(); if (on) tick = setInterval(beat, 1000);
+    clearInterval(tick); const beat = () => { time.textContent = on && since ? clock(Date.now() - since) : ''; const l = main.querySelector('.left'); if (l) l.textContent = ` ${clock(turnEnds - Date.now())} left`; const w = main.querySelector('.secs'); if (w) w.textContent = `${Math.round((Date.now() - loadFrom) / 1000)} s so far.`; }; beat(); if (on || (S.screen === 'say' && !S.ready)) tick = setInterval(beat, 1000);
   }
   if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else { draw(); fetch('/api/health').then(r => r.json()).then(j => { if (j.phone && S.screen === 'start') { S.canPhone = S.phone = true; draw(); } }).catch(() => {}); }
   addEventListener('pagehide', () => { closeCam(); side?.closeSession().catch(() => {}); });

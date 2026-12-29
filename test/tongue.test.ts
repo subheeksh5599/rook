@@ -5,7 +5,7 @@ import { byHand, LANGUAGES } from '../server/phrases.ts';
 
 const es = (t: string, p: Plan) => byHand('es', t, p), fr = (t: string, p: Plan) => byHand('fr', t, p), agree = LANGUAGES.es!.agree;
 import type { Plan } from '../server/gate.ts';
-import { changed, clock, LANGS, Tongue } from '../server/tongue.ts';
+import { changed, clock, LANGS, natural, Tongue } from '../server/tongue.ts';
 import { plan } from './plan.ts';
 
 const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
@@ -67,4 +67,7 @@ test('French is polite with a dentist, casual with Mum, and says times the Frenc
 test('what Maya signs on the try page has hand-written Spanish and French, however IRIS words it', () => {
   for (const t of ['No, I will not share that.', "No, I won't share that.", 'No, I won’t share that.']) { assert.equal(byHand('es', t, plan), 'No, prefiero no compartir eso.'); assert.ok(byHand('fr', t, plan)); }
   for (const t of ['I need to move my dentist appointment to next week, in the afternoon.', 'I need to move my dentist appointment next week to the afternoon.', 'I need to move my dentist appointment to next week, any afternoon.']) for (const l of ['es', 'fr']) { assert.ok(byHand(l, t, plan)); assert.match(byHand(l, t, plan, true)!, l === 'es' ? /cita con el dentista/ : /dentiste/); }
+});
+test('stiff questions reach Maya in everyday English', () => {
+  assert.equal(natural('We have Tuesday at 3 PM. Is it good for you?'), 'We have Tuesday at 3 PM. Does that work for you?'); assert.equal(natural('A space opened up on Monday at 10 AM. Do you want it?'), 'A space opened up on Monday at 10 AM. Would you like it?'); assert.equal(natural('Is it good for your mother?'), 'Is it good for your mother?');
 });

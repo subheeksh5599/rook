@@ -12,11 +12,13 @@ export type Role = 'caller' | 'clinic';
 export type Out = Record<string, unknown> & { type: string };
 type Question = { id: string; heard: string; short: string; options: string[]; item: string | null; deadline: number; unsure: string | null };
 type Entry = { at: number; who: 'rook' | 'clinic' | 'line' | 'system'; text: string; theirs?: string; approvalId?: string; kind?: Line['kind'] };
-export type Timing = { answerMs: number; nudgeMs: number; settleMs: number; recheckMs: number; holdMs: number; menuRepeatMs: number; joinMs: number };
-export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550, recheckMs: 1500, holdMs: 12_000, menuRepeatMs: 14_000, joinMs: 1500 };
+export type Timing = { answerMs: number; nudgeMs: number; settleMs: number; recheckMs: number; holdMs: number; menuRepeatMs: number; joinMs: number; byeMs: number };
+export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550, recheckMs: 1500, holdMs: 12_000, menuRepeatMs: 8_000, joinMs: 1500, byeMs: 4000 };
 
 // Recognition sometimes returns a service message in place of a translation.
 const JUNK = /model outputs?|nothing to translate|resend the captions|as an ai\b|^\W*$/i;
+/** Both people have to say goodbye before Rook ends a call. */
+export const BYE = /\b(bye|goodbye|see (you|ya)( (soon|later|then|on|there)\b|[.!]?$)|talk (to you )?(soon|later)|take care)/i;
 export const MENU = 'Thank you for calling Maple Street Dental. This is a practice line. For appointments, press 1. For billing, press 2. To speak to someone else, press 3.';
 const AGAIN = 'Sorry, could you say that again, please?';
 /** When the call is translated, Rook says so. */
@@ -35,10 +37,12 @@ export class Call {
   sessions = 0;
   question: Question | null = null;
   result: { approved: string | null; confirmation: string | null; summary: string } | null = null;
+  /** What was booked before they called back. It stays on screen and in the record. */
+  earlier: { approved: string | null; confirmation: string } | null = null;
   touchedAt = Date.now();
 
   private voice: Voice; private ask: Ask | null; private emit: (to: Role, msg: Out) => void; private t: Timing;
-  private withMenu: boolean; private inbound = false; private refusals = 0;
+  private withMenu: boolean; private inbound = false; private refusals = 0; private byes = { caller: false, clinic: false };
   private draft: { id: string; text: string; warning: string | null; theirs?: string; back?: string } | null = null;
   private heardParts: string[] = []; private speaking = false;
   private transcribe: ((pcm: Buffer) => Promise<string>) | undefined; private audio: Buffer[] = []; private rechecked = false; private talked = false;
@@ -57,7 +61,7 @@ export class Call {
   }
 
   snapshot(role: Role): Out {
-    const base = { type: 'snapshot', id: this.id, state: this.state, inbound: this.inbound, lang: this.tongue?.lang ?? null, transcript: this.record.map(e => ({ at: e.at, who: e.who, text: role === 'clinic' ? e.theirs ?? e.text : e.text, ...(e.theirs && role === 'caller' ? { theirs: e.theirs } : {}) })), result: this.result };
+    const base = { type: 'snapshot', id: this.id, state: this.state, inbound: this.inbound, lang: this.tongue?.lang ?? null, transcript: this.record.map(e => ({ at: e.at, who: e.who, kind: e.kind, text: role === 'clinic' ? e.theirs ?? e.text : e.text, ...(e.theirs && role === 'caller' ? { theirs: e.theirs } : {}) })), result: this.result, earlier: this.earlier };
     return role === 'caller' ? { ...base, plan: this.gate.plan, question: this.question && { ...this.question, leftMs: this.question.deadline - Date.now() }, draft: this.draft, opening: this.opening() } : { ...base, callerName: this.gate.plan.name };
   }
 
@@ -118,7 +122,8 @@ export class Call {
   callBack() {
     if (this.state !== 'done' && this.state !== 'followup') return;
     if (!this.tongue) this.voice.prepare(this.gate.allow({ kind: 'fixed', id: 'inbound' }));
-    this.result = null; this.refusals = 0; this.setState('incoming');
+    if (this.result?.confirmation) this.earlier = { approved: this.result.approved, confirmation: this.result.confirmation };
+    this.result = null; this.refusals = 0; this.byes = { caller: false, clinic: false }; this.callFrom = Date.now(); this.setState('incoming');
   }
   speech(on: boolean) {
     this.speaking = on;
@@ -163,7 +168,7 @@ export class Call {
   hangUp(by: Role) {
     if (['done', 'refused', 'followup', 'plan'].includes(this.state)) return;
     this.log('system', by === 'caller' ? 'Caller ended the call.' : 'The other side hung up.');
-    this.result ??= { approved: this.lastApproved(), confirmation: null, summary: by === 'caller' ? 'You ended the call.' : this.chat ? 'They ended the call.' : 'They hung up before it was finished.' };
+    this.result ??= { approved: this.lastApproved(), confirmation: null, summary: by === 'caller' ? 'You ended the call.' : this.chat ? 'They ended the call.' : this.earlier ? 'They ended the call. Nothing new was booked.' : 'They hung up before it was finished.' };
     this.setState('done');
   }
   /** The phone rang but nobody could be reached. */
@@ -172,19 +177,28 @@ export class Call {
   idle() { return this.queue; }
 
   // ---- inside ----
-  private personOn = false;
+  private personOn = false; private callFrom = 0;
   /** A chat the caller started. Every line goes to the caller, and only a person ends it. */
   private get chat() { return Boolean(this.gate.plan.talk) && !this.inbound; }
   private get direct() { return this.inbound || this.chat; }
   private canAnswer() { return this.state === 'your_turn' || this.state === 'live'; }
-  private lastApproved() { return [...this.gate.approvals.values()].filter(a => a.usedAt).at(-1)?.text ?? null; }
+  private lastApproved() { return [...this.gate.approvals.values()].filter(a => a.usedAt && a.at >= this.callFrom).at(-1)?.text ?? null; }
 
   private answer(text: string, via: 'sign' | 'tap' | 'type') {
     if (this.tongue && this.seen !== text.trim()) return this.checkFirst(this.tongue, text.trim(), via);
     this.seen = null;
     const a = this.gate.approve(text, via, this.question?.heard ?? null);
     this.draft = null; this.clearQuestion(); this.setState('live');
-    this.say({ kind: 'approved', approvalId: a.id });
+    this.say({ kind: 'approved', approvalId: a.id }); this.goodbye('caller', text);
+  }
+
+  /** When both have said goodbye, the call ends by itself. If either one carries on talking, it does not. */
+  private goodbye(who: Role, text: string) {
+    if (!this.direct) return;
+    if (!BYE.test(text) || /\?/.test(text)) { this.byes = { caller: false, clinic: false }; clearTimeout(this.timers.get('goodbye')); return; }
+    this.byes[who] = true; if (!this.byes.caller || !this.byes.clinic) return;
+    this.clearQuestion();
+    this.after('goodbye', this.t.byeMs, () => { if (!this.canAnswer() || this.speaking) return; this.log('system', 'Both sides said goodbye.'); this.result ??= { approved: this.lastApproved(), confirmation: null, summary: 'You both said goodbye.' }; this.setState('done'); });
   }
 
   /** Nothing is spoken in another language until its meaning has been compared. If a detail changed, the caller decides. */
@@ -272,6 +286,7 @@ export class Call {
     if (['done', 'refused', 'followup', 'plan', 'incoming', 'ringing'].includes(from)) return;
     if (from === 'your_turn' && count(text) < 6 && /^(hello|are you (still )?there|hi|you there)\b/i.test(text)) return void this.say({ kind: 'fixed', id: 'waiting' });
     if (from === 'menu') { const k = menuKey(joinDigits(text), `${this.gate.plan.goal} ${this.gate.plan.notes}`, this.menuPlays > 1); if (k) this.press(k); return; }
+    this.goodbye('clinic', text); if (this.byes.clinic && this.byes.caller) return;
     // When the caller is in the conversation, the words go up at once.
     const quick = this.direct ? rules(text, this.gate.plan, []) : null;
     if (this.direct && (this.chat || quick?.action !== 'finish') && !(quick?.action === 'wait' && (/^(hello|hi|hey)\W*$/i.test(text) || !/\?|how are you/i.test(text)))) this.turn({ action: 'ask', short: text, options: [] }, text);
@@ -362,21 +377,29 @@ export class Call {
     this.state = s; this.touchedAt = Date.now();
     if (s === 'ringing' || s === 'incoming') { this.talked = false; this.heardParts = []; this.last = null; }
     if (['done', 'refused', 'followup'].includes(s)) { this.clearQuestion(); this.dispose(); this.inbound = false; this.personOn = false; this.heardParts = []; this.audio = []; this.last = null; this.draft = null; }
-    for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'state', state: s, inbound: this.inbound, result: this.result });
+    for (const r of ['caller', 'clinic'] as Role[]) this.emit(r, { type: 'state', state: s, inbound: this.inbound, result: this.result, earlier: this.earlier });
   }
   private after(name: string, ms: number, fn: () => void) { clearTimeout(this.timers.get(name)); const t = setTimeout(() => { this.timers.delete(name); fn(); }, ms); t.unref(); this.timers.set(name, t); }
 
   // ---- the practice clinic's automatic line ----
   private playLine(text: string) { this.emit('caller', { type: 'line.audio', text, audio: `/api/audio/${this.voice.prepare(text, 'line')}` }); }
-  private playMenu() { this.menuPlays++; this.playLine(MENU); this.after('menu', this.t.menuRepeatMs + 8000, () => { if (this.state === 'menu') this.playMenu(); }); }
+  /** Rook chooses from what it hears. If it has not understood the practice menu after two plays, it uses the menu's own text, so nobody waits forever. */
+  private playMenu() {
+    this.menuPlays++; this.playLine(MENU);
+    this.after('menu', this.t.menuRepeatMs + 11_000, () => {
+      if (this.state !== 'menu') return; if (this.menuPlays < 2) return this.playMenu();
+      this.log('system', 'Rook could not hear the menu clearly, so it used the practice menu’s written text.'); console.error('menu not heard', this.id);
+      this.press(menuKey(MENU, `${this.gate.plan.goal} ${this.gate.plan.notes}`) ?? '3');
+    });
+  }
   private press(keys: string) {
     this.log('system', `Pressed ${keys}.`); this.emit('caller', { type: 'pressed', keys });
-    if (keys === '2') return this.playMenu();
+    if (keys === '2') { if (this.menuPlays < 2) return this.playMenu(); }
     clearTimeout(this.timers.get('menu')); this.setState('hold'); this.playLine(CONNECTING);
     this.after('hold', this.t.holdMs, () => { if (this.state === 'hold') this.setState('ringing'); });
   }
 
   export() {
-    return { id: this.id, createdAt: this.createdAt, state: this.state, plan: { ...this.gate.plan, shared: this.gate.plan.shared.map(s => s.label) }, result: this.result, transcript: this.record, approvals: [...this.gate.approvals.values()] };
+    return { id: this.id, createdAt: this.createdAt, state: this.state, plan: { ...this.gate.plan, shared: this.gate.plan.shared.map(s => s.label) }, result: this.result, earlier: this.earlier, transcript: this.record, approvals: [...this.gate.approvals.values()] };
   }
 }
