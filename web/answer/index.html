@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Someone is calling you with Rook</title>
+<meta name="description" content="Answer a Rook call in your browser.">
+<meta name="theme-color" content="#FFC814">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<nav class="bar"><a class="word" href="/">Rook</a></nav>
+<main class="one"><section id="other"></section></main>
+<script type="module">
+import { other } from '/other.js';
+const [id, token, talk] = location.hash.slice(1).split('.'), root = document.querySelector('#other');
+if (id && token) other(root, { id, token, title: 'Your phone' }); else root.textContent = 'This link is not complete. Ask for it again.';
+</script>
+</body>
+</html>

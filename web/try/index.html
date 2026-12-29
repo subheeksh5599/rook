@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Rook</title>
+<meta name="description" content="Play the other person in a Rook call. No camera or ASL needed.">
+<meta name="theme-color" content="#FFC814">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<nav class="bar"><a class="word" href="/">Rook</a><a href="/app/">Use it yourself</a></nav>
+<main class="two" id="page">
+<section class="intro"><h1>Pick up the phone.</h1>
+<p>Maya is Deaf and signs in ASL. You are the person she calls. Speak or type, and see what reaches her.</p>
+<div class="pick"><button type="button" data-kind="mum"><b>Be Mum</b><span>A quick chat</span></button><button type="button" data-kind="dentist"><b>Be the dentist</b><span>A menu, a hold and a booking</span></button></div>
+<p class="fine">Maya is made up and her signing comes from a computer-generated avatar. Everything else is live: IRIS reads each clip as it plays, and Rook works out the call as you talk.</p></section>
+</main>
+<script type="module">
+import { caller } from '/caller.js'; import { other } from '/other.js'; import { h } from '/ui.js';
+const clips = await (await fetch('/clips/clips.json')).json(), set = (...n) => n.map(k => [k, clips[k]]), page = document.querySelector('#page');
+const KINDS = {
+  mum: { sample: { name: 'Maya Lee', talk: true, request: 'hi_mum', requestText: clips.hi_mum, answers: set('good', 'sunday', 'busy', 'work', 'repeat', 'love') }, title: 'You are Mum', lines: { first: ['Hi love! How are you?', 'Are you coming for dinner on Sunday at 6?', 'How is work?', 'Okay, see you soon. Bye!'] }, canCallBack: false },
+  dentist: { sample: { name: 'Maya Lee', talk: false, request: 'brief', requestText: clips.brief, answers: set('no_share', 'tuesday', 'not_monday', 'monday', 'later', 'cost', 'insurance', 'repeat', 'thanks') }, title: 'You are the dentist', lines: { first: ['Sure. Can I have her date of birth, please?', 'We have Tuesday at 3 PM. Would that work?', 'Great, that is booked. Your confirmation number is 4719.'], back: ['Hi, Monday at 10 AM just opened up. Would you like it?', 'All done. Your confirmation number is 5206.'] }, canCallBack: true },
+};
+page.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => {
+  const k = KINDS[b.dataset.kind], left = h('section', {}), right = h('section', {}, h('p', { class: 'wait' }, 'Setting up your phone…'));
+  // On a phone, one side shows at a time and the page turns to whoever is needed next.
+  const tabs = [['maya', 'Maya’s phone'], ['you', k.title]].map(([v, t]) => h('button', { type: 'button', role: 'tab', onclick: () => view(v) }, t));
+  const view = v => { page.dataset.view = v; tabs.forEach((t, i) => t.setAttribute('aria-selected', String((i ? 'you' : 'maya') === v))); };
+  left.classList.add('maya'); right.classList.add('you'); page.replaceChildren(h('div', { class: 'tabs', role: 'tablist' }, tabs), left, right); page.classList.add('on'); view('maya');
+  new MutationObserver(() => { const s = left.dataset.state; view(s === 'ringing' || s === 'live' ? 'you' : 'maya'); }).observe(left, { attributes: true, attributeFilter: ['data-state'] });
+  caller(left, { sample: k.sample, onCall: c => other(right, { id: c.id, token: c.clinicToken, title: k.title, lines: k.lines, canCallBack: k.canCallBack }) });
+}));
+</script>
+</body>
+</html>

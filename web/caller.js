@@ -1,0 +1,160 @@
+// The caller's side: sign or type, check, approve, stop.
+import { CallerSide } from '/rook.js';
+import { clock, h, mascot, post } from '/ui.js';
+
+const ITEMS = ['date of birth', 'phone number', 'address', 'email', 'insurance number'];
+const LABEL = { menu: 'In the phone menu', hold: 'On hold', ringing: 'Calling', live: 'Connected', your_turn: 'Your turn', incoming: 'Incoming call', done: 'Call ended', refused: 'They would not continue', followup: 'Call ended' };
+const load = async src => { const v = h('video', { muted: true, playsInline: true, src: URL.createObjectURL(await (await fetch(src)).blob()) }); await new Promise((r, j) => { v.oncanplaythrough = r; v.onerror = () => j(new Error('That clip did not load.')); v.load(); }); return v; };
+
+export function caller(root, { sample = null, onCall = () => {} } = {}) {
+  const S = { talk: sample?.talk ?? null, name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', ready: false, reading: false, signingText: '' };
+  let side = null, call = null, camera = null, since = 0, tick = 0, stream = null, turnEnds = 0;
+  const status = h('p', { class: 'state' }), time = h('span', { class: 'time' }), main = h('div', { class: 'main' }), end = h('button', { class: 'b end', type: 'button', onclick: () => side?.hangUp(), hidden: true }, 'Hang up');
+  const alert = h('p', { class: 'sr', role: 'status' });
+  root.classList.add('side', 'caller'); root.replaceChildren(h('header', {}, status, time, end), main, alert);
+
+  const fail = e => { S.busy = ''; S.reading = false; S.error = e.message; draw(); };
+  const busy = (t, f) => async () => { if (S.busy) return; S.busy = t; S.error = ''; draw(); try { await f(); } catch (e) { return fail(e); } S.busy = ''; draw(); };
+  const btn = (text, on, kind = '', more = {}) => h('button', { class: `b ${kind}`, type: 'button', onclick: on, disabled: Boolean(S.busy), ...more }, text);
+  const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
+
+  // ---- signing ----
+  async function cam() {
+    if (!camera?.active) camera = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30, facingMode: 'user' } }).catch(() => { throw new Error('Rook could not open the camera. You can type instead.'); });
+    return camera;
+  }
+  async function begin() { const c = await cam(); await side.startSigning(c.getVideoTracks()[0]); S.reading = 'camera'; S.partial = ''; }
+  async function finish() { S.reading = 'wait'; draw(); const text = await side.stopSigning(); S.reading = false; closeCam(); return text; }
+  const closeCam = () => { camera?.getTracks().forEach(t => t.stop()); camera = null; };
+  /** Plays a signed clip to IRIS exactly as a camera would. */
+  async function clip(name) {
+    const v = await load(`/clips/${name}.mp4`), c = h('canvas', { width: 688, height: 512, class: 'preview' }), x = c.getContext('2d');
+    x.drawImage(v, 0, 0, 688, 512); const id = setInterval(() => x.drawImage(v, 0, 0, 688, 512), 33);
+    S.reading = 'clip'; S.partial = ''; S.canvas = c; draw();
+    try { await side.startSigning(c.captureStream(30).getVideoTracks()[0]); await v.play(); await new Promise(r => { v.onended = r; }); return await finish(); } finally { clearInterval(id); S.reading = false; URL.revokeObjectURL(v.src); }
+  }
+  function signer(onText, names) {
+    if (S.reading) {
+      const view = S.reading === 'camera' ? h('video', { class: 'preview mirror', muted: true, autoplay: true, playsInline: true, srcObject: camera }) : S.canvas ?? h('div', { class: 'preview' });
+      return h('div', { class: 'signer on' }, view, h('p', { class: 'partial' }, S.reading === 'wait' ? 'Reading…' : S.partial || (sample ? 'Maya is signing. IRIS is reading.' : 'Sign now.')),
+        S.reading === 'camera' && btn('Done signing', () => finish().then(onText).then(draw).catch(fail), 'go'), sample && h('p', { class: 'fine' }, 'Signed by a computer-generated avatar'));
+    }
+    if (names) return h('div', { class: 'clips' }, h('p', { class: 'lab' }, 'Pick what Maya signs'), h('ul', {}, names.map(([n, text]) => h('li', {}, btn(text, () => { S.error = ''; clip(n).then(onText).then(draw).catch(fail); }, 'chip')))));
+    return btn('Sign it', busy('Opening the camera…', begin), 'go big', { disabled: !S.ready || Boolean(S.busy) });
+  }
+
+  // ---- the call ----
+  async function connect(ac) {
+    const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk });
+    call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim() });
+    side.openSession({ avatar: S.avatar, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
+  }
+  async function gotRequest(text) {
+    if (!text || text.length < 3) throw new Error('Rook could not read that. Please try again, or type it.');
+    if (S.talk) { S.goal = text; S.questions = []; } else { const b = await post('/api/brief', { request: text, name: S.name.trim() }); S.goal = b.goal; S.questions = b.questions; }
+    S.signed = text; S.screen = 'plan'; sendPlan();
+  }
+  const sendPlan = () => side.send({ type: 'plan', plan: { name: S.name.trim(), goal: S.goal.trim(), notes: S.notes.trim(), talk: S.talk, sayDeaf: S.sayDeaf, shared: S.shared.filter(s => s.value.trim()) } });
+  function wire() {
+    side.on('snapshot', m => { S.state = m.state; S.question = m.question; S.draft = m.draft; S.lines = m.transcript; S.result = m.result; if (m.state !== 'plan') S.screen = 'call'; draw(); })
+      .on('plan', m => { S.opening = m.opening; if (S.screen === 'plan') { const p = main.querySelector('[data-opening]'); p ? p.textContent = m.opening : draw(); } })
+      .on('state', m => { const was = S.state; S.state = m.state; S.result = m.result; S.screen = 'call'; if (was !== m.state && !['live', 'your_turn'].includes(was)) since = Date.now(); if (m.state === 'incoming' || (m.state === 'live' && was === 'ringing')) flash(); if (['done', 'refused', 'followup'].includes(m.state)) { S.question = null; S.draft = null; } draw(); })
+      .on('said', m => { S.lines.push(m); S.hearing = ''; if (m.who === 'clinic') sign(m.text); draw(); })
+      .on('corrected', m => { const l = S.lines.findLast(l => l.text === m.from); if (l) l.text = m.text; draw(); })
+      .on('voice', m => { S.lines.push({ at: Date.now(), who: 'rook', text: m.text, kind: m.kind }); draw(); })
+      .on('question', m => { S.question = m; turnEnds = Date.now() + (m.leftMs ?? 45000); S.draft = null; alert.textContent = m.short; draw(); })
+      .on('question.cleared', () => { S.question = null; draw(); })
+      .on('draft', m => { S.draft = m; draw(); }).on('draft.cleared', () => { S.draft = null; draw(); })
+      .on('unreadable', () => { S.error = 'Rook could not read that. Try again, or pick or type an answer.'; draw(); })
+      .on('signing.partial', m => { S.partial = m.text; const p = main.querySelector('.partial'); if (p) p.textContent = m.text; })
+      .on('clinic.speech', m => { S.talking = m.on; draw(); })
+      .on('avatar', m => { stream = m.stream; draw(); })
+      .on('session', m => { S.ready = m.ready; if (!m.ready) S.error = 'The signing connection dropped. You can still type or tap.'; draw(); })
+      .on('session.error', m => { if (m.fatal) S.error = 'Signing stopped working. You can still type or tap.'; draw(); })
+      .on('link', m => { S.offline = !m.up; draw(); })
+      .on('error', m => fail(new Error(m.message)));
+  }
+  const sign = text => { if (S.avatar && text) side.tell({ type: 'slg.render', text }); };
+  const flash = () => { navigator.vibrate?.([200, 100, 200]); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); };
+
+  // ---- screens ----
+  const screens = {
+    start: () => [
+      h('h1', {}, 'Who are you calling?'),
+      h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'Kind of call' }, [[true, 'Someone I know', 'Mum, a friend, your boss. You talk live in ASL.'], [false, 'An office or service', 'Rook handles the menu and the hold music first.']].map(([v, t, d]) =>
+        h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.talk === v), onclick: () => { S.talk = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
+      field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); } })),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Also show their words in sign, with an avatar. Captions are always on.')),
+      go = btn('Next', () => { const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })(); }, 'go', { disabled: !ok() }),
+    ],
+    say: () => {
+      const box = h('textarea', { rows: 3, maxLength: 300, value: S.typed ?? '', oninput: e => { S.typed = e.target.value; } });
+      return [h('h1', {}, sample ? 'Maya signs what she needs' : S.talk ? 'What do you want to say first?' : 'What do you need?'),
+        S.ready || S.noSigning ? null : h('p', { class: 'wait' }, 'Getting the signing connection ready. This can take 15 seconds.'),
+        (S.ready || S.reading) && signer(t => gotRequest(t), S.reading || !sample ? null : [[sample.request, sample.requestText]]),
+        !S.reading && !sample && h('form', { class: 'type', onsubmit: e => { e.preventDefault(); if (S.typed?.trim()) busy('Reading…', () => gotRequest(S.typed.trim()))(); } }, field('Or type it', box), h('button', { class: 'b', disabled: Boolean(S.busy) }, 'Use this'))];
+    },
+    plan: () => [
+      h('h1', {}, 'Check this before Rook calls'),
+      S.signed && h('p', { class: 'fine' }, `Rook understood: “${S.signed}”`),
+      field(S.talk ? 'Your first words' : 'What Rook will ask for', h('textarea', { rows: 3, maxLength: 300, value: S.goal, oninput: e => { S.goal = e.target.value; later(); } })),
+      h('div', { class: 'opening' }, h('p', { class: 'lab' }, 'They will hear'), h('p', { 'data-opening': true }, S.opening ?? '')),
+      !S.talk && field('Anything else Rook may tell them', h('input', { value: S.notes, maxLength: 500, placeholder: 'Not Wednesday', oninput: e => { S.notes = e.target.value; later(); } })),
+      !S.talk && S.questions.length > 0 && h('div', { class: 'fine' }, h('p', {}, 'They may ask:'), h('ul', {}, S.questions.map(q => h('li', {}, q)))),
+      !S.talk && h('fieldset', {}, h('legend', {}, 'Rook asks you before sharing anything private. Add something here only if it can be shared without asking.'),
+        S.shared.map((s, i) => h('div', { class: 'share' }, h('select', { 'aria-label': 'What to share', onchange: e => { s.label = e.target.value; later(); } }, ITEMS.map(l => h('option', { selected: l === s.label }, l))), h('input', { 'aria-label': `Your ${s.label}`, value: s.value, maxLength: 120, oninput: e => { s.value = e.target.value; later(); } }), btn('Remove', () => { S.shared.splice(i, 1); later(); draw(); }, 'small'))),
+        S.shared.length < 5 && btn('Add a detail', () => { S.shared.push({ label: ITEMS.find(l => !S.shared.some(s => s.label === l)) ?? ITEMS[0], value: '' }); draw(); }, 'small')),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.sayDeaf, onchange: e => { S.sayDeaf = e.target.checked; later(); } }), h('span', {}, 'Tell them I’m Deaf and signing. Rook always says it is an AI and that the call is transcribed.')),
+      btn('Call now', () => { sendPlan(); side.start(); }, 'go big', { disabled: !S.goal.trim() || Boolean(S.busy) }),
+    ],
+    call: () => {
+      const s = S.state, over = ['done', 'refused', 'followup'].includes(s);
+      if (s === 'incoming') return [mascot(), h('h1', {}, `${S.talk ? 'They are' : 'They’re'} calling you back`), h('div', { class: 'row' }, btn('Answer', () => side.accept(), 'go big'), btn('Decline', () => side.decline(), 'end big'))];
+      if (over) return [
+        h('h1', {}, s === 'refused' ? 'They would not continue' : s === 'followup' ? 'They need an answer later' : S.result?.confirmation ? 'Done!' : 'Call ended'),
+        S.result?.confirmation && h('p', { class: 'conf' }, h('span', {}, 'Confirmation number'), h('b', {}, S.result.confirmation)),
+        S.result?.approved && h('p', {}, h('span', { class: 'lab' }, sample ? 'Maya approved: ' : 'You approved: '), `“${S.result.approved}”`), !S.result?.confirmation && S.result?.summary && h('p', {}, S.result.summary),
+        talk(true), h('div', { class: 'row' }, btn('Save the record', save), btn('New call', () => { side.closeSession().catch(() => {}); side.end(); location.reload(); }, 'go'))];
+      if (s === 'menu' || s === 'hold' || s === 'ringing') return [mascot(), h('h1', {}, s === 'menu' ? 'Rook is in the phone menu' : s === 'hold' ? 'Rook is waiting on hold' : S.talk ? 'Calling' : 'Someone is about to answer'), h('p', {}, s === 'ringing' ? 'Your screen will flash when they pick up.' : 'Your camera is off. You can look away.'), talk()];
+      const q = S.question, names = sample?.answers ?? null;
+      return [
+        S.avatar && stream && h('video', { class: 'avatar', autoplay: true, muted: true, playsInline: true, srcObject: stream, 'aria-label': 'Avatar signing their words' }),
+        talk(),
+        q && !S.draft && !S.reading && h('div', { class: 'ask' }, h('p', { class: 'lab' }, 'They ask', h('span', { class: 'left' })), h('p', { class: 'q' }, q.short), q.unsure && h('p', { class: 'warn' }, `Rook is not sure if they said ${q.unsure}.`),
+          q.options.length > 0 && h('div', { class: 'opts' }, q.options.map(o => btn(o, () => side.choose(o, q.id), 'opt')))),
+        S.draft ? h('div', { class: 'ask' }, h('p', { class: 'lab' }, sample ? 'Rook read Maya’s signing as' : 'Rook read your signing as'), h('p', { class: 'q' }, S.draft.text), S.draft.warning && h('p', { class: 'warn' }, S.draft.warning), h('div', { class: 'row' }, btn('Say it', () => side.confirm(S.draft.id), 'go big'), btn('Not that', () => side.discard())))
+          : h('div', { class: 'reply' }, (S.ready || S.reading) && signer(() => {}, S.reading ? null : names), !S.reading && typing()),
+        S.lines.at(-1)?.who === 'rook' && btn('Stop Rook’s voice', () => side.stopVoice(), 'small')];
+    },
+  };
+  let go, planTimer = 0;
+  const ok = () => S.talk !== null && S.name.trim().length > 0 && !S.busy;
+  const later = () => { clearTimeout(planTimer); planTimer = setTimeout(sendPlan, 250); };
+  const input = h('input', { maxLength: 400, 'aria-label': 'Type a reply', placeholder: 'Type a reply' });
+  const typing = () => h('form', { class: 'type inline', onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; side.choose(t, S.question?.id ?? null, 'type'); input.value = ''; } }, input, h('button', { class: 'b' }, 'Say it'));
+  const WHO = { rook: 'Rook', clinic: 'Them', line: 'Phone line' };
+  function talk(all = false) {
+    // The question is shown large below, so it is not repeated here.
+    const list = S.lines.filter((l, i) => l.who !== 'system' && (all || !S.question || S.question.short !== S.question.heard || l.text !== S.question.heard || i < S.lines.length - 2)).slice(all ? 0 : S.question || S.draft ? -2 : -4);
+    return h('ol', { class: 'talk', 'aria-label': 'What was said' }, list.map(l => h('li', { class: l.who }, h('b', {}, l.kind === 'approved' || l.approvalId ? (sample ? 'Maya' : 'You') : WHO[l.who]), l.text)), S.talking && !all && h('li', { class: 'clinic dots' }, h('b', {}, 'Them'), 'Talking…'));
+  }
+  async function save() {
+    const r = await fetch(`/api/calls/${call.id}/record`, { headers: { Authorization: `Bearer ${call.callerToken}` } }); if (!r.ok) return fail(new Error('The record is no longer available.'));
+    const a = h('a', { href: URL.createObjectURL(await r.blob()), download: `rook-call-${new Date().toISOString().slice(0, 10)}.json` }); a.click();
+  }
+  function draw() {
+    const typingNow = document.activeElement === input, on = S.screen === 'call' && !['done', 'refused', 'followup', 'incoming'].includes(S.state);
+    // Keep a half-typed field alive while captions change around it.
+    if (S.screen !== 'call' && main.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && S.screen === main.dataset.screen && !S.busy && !S.error) { if (S.screen !== 'say' || S.ready === main.ready) return; }
+    root.dataset.state = S.screen === 'call' ? S.state : S.screen; main.dataset.screen = S.screen; main.ready = S.ready;
+    status.textContent = S.offline && call ? 'Reconnecting…' : S.screen === 'call' ? LABEL[S.state] ?? '' : sample ? 'Maya’s phone' : 'New call'; end.hidden = !on;
+    main.replaceChildren(...[S.error && h('p', { class: 'err', role: 'alert' }, S.error), S.busy && h('p', { class: 'wait', role: 'status' }, S.busy), ...screens[S.screen]()].filter(Boolean).flat());
+    if (typingNow && main.contains(input)) input.focus();
+    const t = main.querySelector('.talk'); if (t && S.screen === 'call' && !['done', 'refused', 'followup'].includes(S.state)) t.scrollTop = t.scrollHeight;
+    main.querySelectorAll('video').forEach(v => v.play?.().catch(() => {}));
+    clearInterval(tick); const beat = () => { time.textContent = on && since ? clock(Date.now() - since) : ''; const l = main.querySelector('.left'); if (l) l.textContent = ` ${clock(turnEnds - Date.now())} left`; }; beat(); if (on) tick = setInterval(beat, 1000);
+  }
+  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else draw();
+  addEventListener('pagehide', () => { closeCam(); side?.closeSession().catch(() => {}); });
+  return { leave: async () => { closeCam(); await side?.closeSession().catch(() => {}); side?.end(); } };
+}
