@@ -8,18 +8,18 @@
 
 [![Website](https://img.shields.io/badge/website-live-brightgreen)](https://rook-asl.vercel.app)
 ![Status](https://img.shields.io/badge/status-in%20progress-orange)
-[![Tests](https://img.shields.io/badge/tests-68%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-69%20passing-brightgreen)](#tests)
 ![Language](https://img.shields.io/badge/signing-ASL-blue)
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+[**Try it now**](https://rook.187.127.137.136.sslip.io/try/) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
 
 <a href="https://rook-asl.vercel.app"><img src="docs/media/landing.webp" width="900" alt="The Rook website. The word Rook has eyes for its two Os. A phone shows a computer-generated avatar signing: Please move my dentist appointment to next week, any afternoon."></a>
 
 </div>
 
-**Status: the web app works from start to finish when you run it yourself, with the other person answering in a browser. Calling an ordinary phone is built and tested up to the phone network, but no real phone has rung yet. Rook is not hosted yet, and there is no Android app.**
+**Status: the web app is [live](https://rook.187.127.137.136.sslip.io/try/), with the other person answering in a browser. Calling an ordinary phone is built and rehearsed up to the phone network, but no real phone has rung yet. There is no Android app.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -39,13 +39,13 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Approval gate | Built, tests pass | [server/gate.ts](server/gate.ts), [test/gate.test.ts](test/gate.test.ts) |
 | Menus and hold | Working on our practice line | [server/call.ts](server/call.ts), [test/call.test.ts](test/call.test.ts) |
 | Whole calls, live | 10 of 10 finished on 29 December 2026, with avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
-| Caller app | Working locally | [web/caller.js](web/caller.js) |
-| Talk live, and calls back | Working locally | [experiments/app.mjs](experiments/app.mjs) |
+| Caller app | Live | [Open it](https://rook.187.127.137.136.sslip.io/app/), source in [web/caller.js](web/caller.js) |
+| Talk live, and calls back | Live | [experiments/app.mjs](experiments/app.mjs) |
 | Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Not started | |
-| Try page, where you play Mum or the dentist | Working locally | [web/try/](web/try/index.html) |
+| Try page, where you play Mum or the dentist | Live | [Open it](https://rook.187.127.137.136.sslip.io/try/), source in [web/try/](web/try/index.html) |
 | Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service. No real phone has rung yet | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
-| Hosted app for visitors | Not started | |
+| Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook.187.127.137.136.sslip.io/try/) |
 | Test with a Deaf signer | Not arranged | |
 
 ## The 20-second pitch
@@ -269,12 +269,12 @@ You need an account with the phone service and an address where the internet can
 
 ## Tests
 
-`npm test` runs 68 tests without using API credit.
+`npm test` runs 69 tests without using API credit.
 
 | Suite | Tests | What it covers |
 |---|---|---|
 | [call.test.ts](test/call.test.ts) | 28 | Menus, hold, questions, misheard words, call backs and who may do what |
-| [planner.test.ts](test/planner.test.ts) | 15 | Sorting offers, private questions, prices and small talk |
+| [planner.test.ts](test/planner.test.ts) | 16 | Sorting offers, private questions, prices and small talk |
 | [gate.test.ts](test/gate.test.ts) | 8 | What Rook may and may not say |
 | [phone.test.ts](test/phone.test.ts) | 6 | Ringing, picking up, sound both ways, no answer and hanging up |
 | [tongue.test.ts](test/tongue.test.ts) | 11 | Spanish and French calls, polite and casual wording, changed details and failed translations |
