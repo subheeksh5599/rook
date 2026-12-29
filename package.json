@@ -10,11 +10,12 @@
   "scripts": {
     "start": "node server/main.ts",
     "dev": "node --watch server/main.ts",
-    "test": "node --test 'test/*.test.ts'",
+    "test": "node --test --test-timeout=20000 --test-force-exit 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "check:signing": "node experiments/signing.mjs",
     "check:call": "node experiments/call.mjs",
-    "check:app": "node experiments/app.mjs"
+    "check:app": "node experiments/app.mjs",
+    "check:phone": "node experiments/phone.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4",
