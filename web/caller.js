@@ -8,7 +8,7 @@ const LABEL = { menu: 'In the phone menu', hold: 'On hold', ringing: 'Calling', 
 const load = async src => { const v = h('video', { muted: true, playsInline: true, src: URL.createObjectURL(await (await fetch(src)).blob()) }); await new Promise((r, j) => { v.oncanplaythrough = r; v.onerror = () => j(new Error('That clip did not load.')); v.load(); }); return v; };
 
 export function caller(root, { sample = null, onCall = () => {} } = {}) {
-  const S = { talk: sample?.talk ?? null, lang: sample?.lang ?? '', name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', phone: false, number: '', code: '', ready: false, reading: false, signingText: '' };
+  const S = { talk: sample?.talk ?? null, lang: sample?.lang ?? '', gender: sample?.gender ?? '', name: sample?.name ?? localStorage.getItem('rook-name') ?? '', goal: '', notes: '', sayDeaf: true, shared: [], questions: [], avatar: localStorage.getItem('rook-avatar') === '1', screen: 'start', state: 'plan', lines: [], question: null, draft: null, partial: '', busy: '', error: '', phone: false, number: '', code: '', ready: false, reading: false, signingText: '' };
   let side = null, call = null, camera = null, since = 0, tick = 0, stream = null, turnEnds = 0;
   const status = h('p', { class: 'state' }), time = h('span', { class: 'time' }), main = h('div', { class: 'main' }), end = h('button', { class: 'b end', type: 'button', onclick: () => side?.hangUp(), hidden: true }, 'Hang up');
   const alert = h('p', { class: 'sr', role: 'status' });
@@ -55,7 +55,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     if (S.talk) { S.goal = text; S.questions = []; } else { const b = await post('/api/brief', { request: text, name: S.name.trim() }); S.goal = b.goal; S.questions = b.questions; }
     S.signed = text; S.screen = 'plan'; sendPlan();
   }
-  const sendPlan = () => side.send({ type: 'plan', plan: { name: S.name.trim(), goal: S.goal.trim(), notes: S.notes.trim(), talk: S.talk, sayDeaf: S.sayDeaf, shared: S.shared.filter(s => s.value.trim()) } });
+  const sendPlan = () => side.send({ type: 'plan', plan: { name: S.name.trim(), goal: S.goal.trim(), notes: S.notes.trim(), talk: S.talk, sayDeaf: S.sayDeaf, ...(S.gender ? { gender: S.gender } : {}), shared: S.shared.filter(s => s.value.trim()) } });
   function wire() {
     side.on('snapshot', m => { S.state = m.state; S.question = m.question; S.draft = m.draft; S.lines = m.transcript; S.result = m.result; if (m.state !== 'plan') S.screen = 'call'; draw(); })
       .on('plan', m => { S.opening = m.opening; S.theirs = m.theirs ?? ''; S.back = m.back ?? ''; S.warning = m.warning ?? ''; if (S.screen === 'plan') { const p = main.querySelector('[data-opening]'); if (p) { p.textContent = m.opening; main.querySelector('[data-theirs]')?.replaceChildren(...translated()); } else draw(); } })
@@ -106,6 +106,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     plan: () => [
       h('h1', {}, 'Check this before Rook calls'),
       S.signed && h('p', { class: 'fine' }, `Rook understood: “${S.signed}”`),
+      S.lang === 'es' && !S.phone && field('Spanish words change for women and men. Talk about me as', h('select', { onchange: e => { S.gender = e.target.value; later(); } }, [['', 'I’d rather not say'], ['f', 'A woman'], ['m', 'A man']].map(([v, t]) => h('option', { value: v, selected: S.gender === v }, t)))),
       field(S.talk ? 'Your first words' : 'What Rook will ask for', h('textarea', { rows: 3, maxLength: 300, value: S.goal, oninput: e => { S.goal = e.target.value; later(); } })),
       h('div', { class: 'opening' }, h('p', { class: 'lab' }, 'They will hear'), h('p', { 'data-opening': true }, S.opening ?? ''), S.lang && !S.phone && h('div', { 'data-theirs': true }, translated())),
       !S.talk && field('Anything else Rook may tell them', h('input', { value: S.notes, maxLength: 500, placeholder: 'Not Wednesday', oninput: e => { S.notes = e.target.value; later(); } })),
