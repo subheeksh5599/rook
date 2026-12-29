@@ -134,7 +134,7 @@ export class Call {
   hangUp(by: Role) {
     if (['done', 'refused', 'followup', 'plan'].includes(this.state)) return;
     this.log('system', by === 'caller' ? 'Caller ended the call.' : 'The other side hung up.');
-    this.result ??= { approved: this.lastApproved(), confirmation: null, summary: by === 'caller' ? 'You ended the call.' : 'They hung up before it was finished.' };
+    this.result ??= { approved: this.lastApproved(), confirmation: null, summary: by === 'caller' ? 'You ended the call.' : this.chat ? 'They ended the call.' : 'They hung up before it was finished.' };
     this.setState('done');
   }
   dispose() { for (const t of this.timers.values()) clearTimeout(t); this.timers.clear(); }

@@ -129,7 +129,7 @@ export async function decide(heard: string, plan: Plan, transcript: string[], sp
 
 /** Turns the signed request into one sentence about the caller, plus questions to settle first. */
 export async function brief(request: string, name: string, ask: Ask | null): Promise<{ goal: string; questions: string[]; from: 'model' | 'request' }> {
-  const plain = { goal: `The request is: ${request.trim().replace(/[.?!]*$/, '')}.`, questions: ['Which days or times do not work?'], from: 'request' as const };
+  const plain = { goal: `The message from ${name.split(' ')[0]} is: “${request.trim().replace(/[.?!]*$/, '')}.”`, questions: ['Which days or times do not work?'], from: 'request' as const };
   if (!ask) return plain;
   try {
     const b = Brief.parse(await ask(
