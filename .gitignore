@@ -12,3 +12,5 @@ dist/
 recordings/
 experiments/out/
 .vercel/
+*.key
+*.pem

@@ -7,12 +7,13 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { z, ZodError } from 'zod';
 import { Call, type Out, type Role, type Timing } from './call.ts';
 import { brief, model, type Ask } from './planner.ts';
+import { digits, Leg, phoneConfig, PhoneError, toPcm } from './phone.ts';
 import { reader, type Read } from './reader.ts';
 import { openSession, SignSpeakError, transcriber, voice as makeVoice, type Voice } from './signspeak.ts';
 
 const text = (n: number) => z.string().trim().min(1).max(n);
 const PlanIn = z.object({ name: text(60), sayDeaf: z.boolean().default(true), goal: text(300), talk: z.boolean().default(false), notes: z.string().trim().max(500).default(''), shared: z.array(z.object({ label: text(40), value: text(120) })).max(8).default([]) });
-const NewCall = z.object({ plan: PlanIn, menu: z.boolean().default(true) });
+const NewCall = z.object({ plan: PlanIn, menu: z.boolean().default(true), phone: z.object({ number: text(24), code: text(60) }).optional() });
 const BriefIn = z.object({ request: text(400), name: text(60) });
 const CallerMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('plan'), plan: PlanIn }),
@@ -32,11 +33,12 @@ const EMERGENCY = /\b(911|999|112|emergency|ambulance)\b/i, NO_EMERGENCY = 'Rook
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
-export type Options = { key: string; env: Record<string, string | undefined>; version: string; voice?: Voice; ask?: Ask | null; timing?: Partial<Timing>; session?: typeof openSession; transcribe?: Read; read?: Read | null };
+export type Options = { key: string; env: Record<string, string | undefined>; version: string; voice?: Voice; ask?: Ask | null; timing?: Partial<Timing>; session?: typeof openSession; transcribe?: Read; read?: Read | null; phoneFetch?: typeof fetch };
 
 export function createServer(o: Options): http.Server {
   const voice = o.voice ?? makeVoice(o.key), ask = o.ask === undefined ? model(o.env) : o.ask, session = o.session ?? openSession, transcribe = o.transcribe ?? transcriber(o.key), read = o.read === undefined ? reader(o.env) : o.read;
   const calls = new Map<string, Call>(), sockets = new Map<string, Record<Role, Set<WebSocket>>>();
+  const phone = phoneConfig(o.env), legs = new Map<string, Leg>(), numbers = new Map<string, string>(), sound = new Map<string, Promise<Buffer>>(); let rung = 0, rungDay = '';
   const hits = new Map<string, { n: number; reset: number }>();
   const perDay = Number(o.env.MAX_SESSIONS_PER_DAY || 60); let day = '', used = 0;
 
@@ -48,7 +50,7 @@ export function createServer(o: Options): http.Server {
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const [k, h] of hits) if (h.reset < now) hits.delete(k);
-    for (const [id, c] of calls) if (now - c.touchedAt > 2 * 3600_000) { c.dispose(); for (const s of Object.values(sockets.get(id) ?? {})) for (const w of s) w.close(); calls.delete(id); sockets.delete(id); }
+    for (const [id, c] of calls) if (now - c.touchedAt > 2 * 3600_000) { c.dispose(); for (const s of Object.values(sockets.get(id) ?? {})) for (const w of s) w.close(); calls.delete(id); sockets.delete(id); legs.delete(id); numbers.delete(id); }
   }, 60_000); sweep.unref();
 
   const ip = (q: http.IncomingMessage) => (o.env.TRUST_PROXY === '1' ? String(q.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim() : '') || q.socket.remoteAddress || '?';
@@ -60,13 +62,23 @@ export function createServer(o: Options): http.Server {
 
   async function route(q: http.IncomingMessage, r: http.ServerResponse) {
     const url = new URL(q.url ?? '/', 'http://x'), p = url.pathname, m = q.method;
-    if (p === '/api/health') return json(r, 200, { ok: true, version: o.version, calls: calls.size, model: Boolean(ask), reader: Boolean(read), sessionsLeftToday: day === new Date().toISOString().slice(0, 10) ? Math.max(0, perDay - used) : perDay });
+    if (p === '/api/health') return json(r, 200, { ok: true, version: o.version, calls: calls.size, model: Boolean(ask), reader: Boolean(read), phone: Boolean(phone), sessionsLeftToday: day === new Date().toISOString().slice(0, 10) ? Math.max(0, perDay - used) : perDay });
     if (p === '/api/brief' && m === 'POST') { limit(ip(q), 'brief', 30, 3600_000); const b = BriefIn.parse(await body(q)); return json(r, 200, await brief(b.request, b.name, ask)); }
     if (p === '/api/calls' && m === 'POST') {
       limit(ip(q), 'call', 30, 3600_000);
       const b = NewCall.parse(await body(q));
       if (EMERGENCY.test(b.plan.goal)) throw new HttpError(422, NO_EMERGENCY);
-      const c: Call = new Call(b.plan, { voice, ask, withMenu: b.menu, transcribe, read, timing: o.timing, emit: (to, msg) => { for (const w of sockets.get(c.id)?.[to] ?? []) if (w.readyState === w.OPEN) w.send(JSON.stringify(msg)); } });
+      const to = b.phone && digits(b.phone.number);
+      if (b.phone) {
+        limit(ip(q), 'phone', 12, 3600_000);
+        if (!phone) throw new HttpError(503, 'Phone calls are not set up on this server.');
+        if (!same(b.phone.code, phone.code)) throw new HttpError(403, 'That passcode is not right.');
+        if (!phone.allowed.has(to!)) throw new HttpError(403, 'Rook can only ring approved numbers for now.');
+        const today = new Date().toISOString().slice(0, 10); if (rungDay !== today) { rungDay = today; rung = 0; }
+        if (rung >= phone.perDay) throw new HttpError(429, "Today's phone calls are used up.");
+      }
+      const c: Call = new Call(b.plan, { voice, ask, withMenu: b.menu && !b.phone, transcribe, read, timing: o.timing, emit: (to, msg) => { for (const w of sockets.get(c.id)?.[to] ?? []) if (w.readyState === w.OPEN) w.send(JSON.stringify(msg)); if (to === 'clinic') legs.get(c.id)?.tell(msg); } });
+      if (to) numbers.set(c.id, to);
       calls.set(c.id, c); sockets.set(c.id, { caller: new Set(), clinic: new Set() });
       return json(r, 201, { id: c.id, callerToken: c.tokens.caller, clinicToken: c.tokens.clinic });
     }
@@ -83,6 +95,8 @@ export function createServer(o: Options): http.Server {
         try { return json(r, 201, await session(o.key, avatar)); } catch (e) { c.sessions--; used--; throw e; }
       }
     }
+    const event = p.match(/^\/api\/phone\/([\w-]{32})$/);
+    if (event && m === 'POST') { const e = z.object({ status: z.string().optional(), uuid: z.string().optional() }).passthrough().parse(await body(q)); [...legs.values()].find(l => same(l.token, event[1]!))?.event(e); r.writeHead(204); return void r.end(); }
     const audio = p.match(/^\/api\/audio\/([0-9a-f]{40})$/);
     if (audio && m === 'GET') {
       const made = voice.get(audio[1]!); if (!made) throw new HttpError(404, 'No such audio.');
@@ -123,6 +137,8 @@ export function createServer(o: Options): http.Server {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 32_768 });
   server.on('upgrade', (q, sock, head) => {
+    const line = q.url?.match(/^\/phone\/([\w-]{32})$/), leg = line && [...legs.values()].find(l => same(l.token, line[1]!));
+    if (leg) return wss.handleUpgrade(q, sock, head, w => leg.join(w));
     const u = new URL(q.url ?? '/', 'http://x'), c = calls.get(u.searchParams.get('call') ?? ''), who = c && role(c, u.searchParams.get('token') ?? '');
     if (u.pathname !== '/ws' || !c || !who) { sock.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
     wss.handleUpgrade(q, sock, head, w => join_(w, c, who));
@@ -137,20 +153,30 @@ export function createServer(o: Options): http.Server {
       if (++n > 120) return w.close(1008, 'too many messages');
       c.touchedAt = Date.now();
       // Clinic microphone audio goes straight to the caller's browser, which has it transcribed.
-      if (binary) { if (who === 'clinic') { c.pcm(data as Buffer); for (const s of sockets.get(c.id)!.caller) if (s.readyState === s.OPEN && s.bufferedAmount < 500_000) s.send(data, { binary: true }); } return; }
+      if (binary) { if (who === 'clinic' && !numbers.has(c.id)) carry(c, data as Buffer); return; }
       try { who === 'caller' ? fromCaller(c, CallerMsg.parse(JSON.parse(String(data)))) : fromClinic(c, ClinicMsg.parse(JSON.parse(String(data)))); }
       catch (e) { const out: Out = { type: 'error', message: e instanceof HttpError ? e.message : e instanceof ZodError || e instanceof SyntaxError ? 'That message was not understood.' : 'That did not work.' }; w.send(JSON.stringify(out)); }
     });
   }
+  function carry(c: Call, pcm: Buffer) { c.pcm(pcm); for (const s of sockets.get(c.id)?.caller ?? []) if (s.readyState === s.OPEN && s.bufferedAmount < 500_000) s.send(pcm, { binary: true }); }
+  const pcmOf = (id: string) => { let s = sound.get(id); if (!s) { const made = voice.get(id); s = made ? made.then(toPcm) : Promise.reject(new Error('no such audio')); s.catch(() => sound.delete(id)); sound.set(id, s); if (sound.size > 100) sound.delete(sound.keys().next().value!); } return s; };
+  /** The caller approved the plan, so the phone rings now. */
+  function ring(c: Call) {
+    const to = numbers.get(c.id); if (!to || !phone || legs.has(c.id) || c.state !== 'plan') return c.start();
+    const leg = new Leg(c, phone, pcmOf, b => carry(c, b), o.phoneFetch); legs.set(c.id, leg); rung++; c.start();
+    // Ring only once the opening words are ready to play.
+    pcmOf(c.openingAudio()).catch(() => null).then(() => leg.dial(to)).catch(e => { console.error('phone', c.id, e instanceof Error ? e.message : e); leg.fail(e instanceof PhoneError ? e.message : 'The phone service did not answer.'); });
+  }
   function fromCaller(c: Call, m: z.infer<typeof CallerMsg>) {
     switch (m.type) {
       case 'plan': if (EMERGENCY.test(m.plan.goal)) throw new HttpError(422, NO_EMERGENCY); return c.setPlan(m.plan);
-      case 'start': return c.start(); case 'accept': return c.accept(); case 'decline': return c.decline();
+      case 'start': return ring(c); case 'accept': return c.accept(); case 'decline': return c.decline();
       case 'heard': return c.heard(m.text); case 'hearing': return c.hearing(); case 'signed': return c.signed(m.text); case 'confirm': return c.confirm(m.draftId);
       case 'discard': return c.discard(); case 'choose': return c.choose(m.text, m.via, m.questionId); case 'stop': return c.stopVoice(); case 'hangup': return c.hangUp('caller');
     }
   }
   function fromClinic(c: Call, m: z.infer<typeof ClinicMsg>) {
+    if (numbers.has(c.id)) return; // on a phone call, only the phone speaks for the other side
     switch (m.type) { case 'answer': return c.pickUp(); case 'callback': return c.callBack(); case 'hangup': return c.hangUp('clinic'); case 'speech': return c.speech(m.on); case 'say': return c.typed(m.text); }
   }
   server.on('close', () => { clearInterval(sweep); for (const c of calls.values()) c.dispose(); wss.close(); });

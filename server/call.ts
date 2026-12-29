@@ -59,7 +59,9 @@ export class Call {
 
   // ---- caller ----
   /** The plan can change until the call starts. The caller sees the exact opening words. */
-  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); }
+  setPlan(plan: Plan) { if (this.state !== 'plan') return; this.gate.plan = plan; this.emit('caller', { type: 'plan', opening: this.opening() }); this.after('opening', 500, () => this.openingAudio()); }
+  /** Makes the opening words ahead of time, so nobody picks up to silence. */
+  openingAudio() { return this.voice.prepare(this.gate.allow({ kind: 'fixed', id: 'open' })); }
   start() {
     if (this.state !== 'plan') return;
     for (const id of ['open', 'checking', 'waiting', 'followup', 'bye'] as FixedId[]) this.voice.prepare(this.gate.allow({ kind: 'fixed', id }));
@@ -137,6 +139,8 @@ export class Call {
     this.result ??= { approved: this.lastApproved(), confirmation: null, summary: by === 'caller' ? 'You ended the call.' : this.chat ? 'They ended the call.' : 'They hung up before it was finished.' };
     this.setState('done');
   }
+  /** The phone rang but nobody could be reached. */
+  notReached(why: string) { if (['done', 'refused', 'followup', 'plan'].includes(this.state)) return; this.log('system', why); this.result = { approved: null, confirmation: null, summary: why }; this.setState('done'); }
   dispose() { for (const t of this.timers.values()) clearTimeout(t); this.timers.clear(); }
   idle() { return this.queue; }
 
@@ -231,7 +235,7 @@ export class Call {
     if (from === 'menu') { const k = menuKey(joinDigits(text), `${this.gate.plan.goal} ${this.gate.plan.notes}`, this.menuPlays > 1); if (k) this.press(k); return; }
     // When the caller is in the conversation, the words go up at once.
     const quick = this.direct ? rules(text, this.gate.plan, []) : null;
-    if (this.direct && (this.chat || quick?.action !== 'finish') && !(quick?.action === 'wait' && !/\?|how are you/i.test(text))) this.turn({ action: 'ask', short: text, options: [] }, text);
+    if (this.direct && (this.chat || quick?.action !== 'finish') && !(quick?.action === 'wait' && (/^(hello|hi|hey)\W*$/i.test(text) || !/\?|how are you/i.test(text)))) this.turn({ action: 'ask', short: text, options: [] }, text);
     const heard = this.record.filter(e => e.who !== 'system').map(e => `${e.who}: ${e.text}`);
     const spoken = this.record.filter(e => e.kind === 'approved').map(e => e.text);
     const d = await decide(text, this.gate.plan, heard, spoken, from === 'hold' ? null : this.ask);
