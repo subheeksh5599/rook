@@ -112,12 +112,13 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.talk === v), onclick: () => { S.talk = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
       S.canPhone && h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'How to reach them' }, [[true, 'Ring their phone', 'A normal phone call. They just pick up and talk.'], [false, 'Send a link', 'They answer in their browser.']].map(([v, t, d]) =>
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.phone === v), onclick: () => { S.phone = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
-      S.phone && field('Their phone number', h('input', { type: 'tel', value: S.number, maxLength: 24, autocomplete: 'off', placeholder: '+91 98765 43210', oninput: e => { S.number = e.target.value; go.disabled = !ok(); } })),
-      S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; go.disabled = !ok(); } })),
+      S.phone && field('Their phone number', h('input', { type: 'tel', value: S.number, maxLength: 24, autocomplete: 'off', placeholder: '+91 98765 43210', oninput: e => { S.number = e.target.value; go.disabled = !ok(); need.textContent = missing(); } })),
+      S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; go.disabled = !ok(); need.textContent = missing(); } })),
       !S.phone && field('They speak', h('select', { onchange: e => { S.lang = e.target.value; } }, [['', 'English'], ...Object.entries(LANGS).map(([k, l]) => [k, l.name])].map(([v, t]) => h('option', { value: v, selected: S.lang === v }, t)))),
-      field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); } })),
+      field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); need.textContent = missing(); } })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Show their words in sign language, with an avatar. The text stays on screen, and you can switch during the call.')),
       go = btn('Next', () => { const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })(); }, 'go', { disabled: !ok() }),
+      need = h('p', { class: 'fine', role: 'status' }, missing()),
     ],
     say: () => {
       const box = h('textarea', { rows: 3, maxLength: 300, value: S.typed ?? '', oninput: e => { S.typed = e.target.value; } });
@@ -164,7 +165,9 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         S.lines.at(-1)?.who === 'rook' && btn('Stop Rook’s voice', () => side.stopVoice(), 'small')];
     },
   };
-  let go, planTimer = 0, loadFrom = Date.now();
+  let need, go, planTimer = 0, loadFrom = Date.now();
+  /** Says what is still empty, so a grey button is never a mystery. */
+  const missing = () => { const m = [S.talk === null && 'choose who you are calling', S.phone && S.number.replace(/\D/g, '').length <= 7 && 'type their full phone number', S.phone && !S.code && 'type the passcode', !S.name.trim() && 'type your name'].filter(Boolean); return m.length ? `Before you can go on: ${m.join(', ')}.` : ''; };
   const ok = () => S.talk !== null && S.name.trim().length > 0 && !S.busy && (!S.phone || (S.number.replace(/\D/g, '').length > 7 && S.code.length > 0));
   const later = () => { clearTimeout(planTimer); planTimer = setTimeout(sendPlan, 250); };
   const input = h('input', { maxLength: 400, 'aria-label': 'Type a reply', placeholder: 'Type a reply' });
