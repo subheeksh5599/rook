@@ -19,7 +19,7 @@ const avatar = async name => { // the darkest the box gets in the first two seco
   await me.getByRole('radio', { name: 'Sign language' }).click(); await p.waitForTimeout(60); await p.screenshot({ path: `${out}/${name}-first.png` }); await p.waitForTimeout(2200); await p.screenshot({ path: `${out}/${name}-later.png` }); const d = await p.evaluate(() => window.dim); check(d.length > 20 && Math.min(...d) > 60, `avatar is never dark: lowest ${Math.min(...d)}, highest ${Math.max(...d)}, in ${d.length} frames`); };
 try {
   await p.goto(`${base}/try/`); await p.locator(`[data-kind=${kind}]`).click(); await me.getByRole('button', { name: 'Call now' }).waitFor({ timeout: 90000 }); at(await me.locator('.main > .fine').first().innerText());
-  if (kind !== 'mum') { const o = await me.locator('[data-opening]').innerText(); check(/to next week, in the afternoon/.test(o), o); }
+  if (kind !== 'mum') { await me.locator('[data-opening]', { hasText: 'assistant' }).waitFor({ timeout: 15000 }); const o = await me.locator('[data-opening]').innerText(); check(/to next week, in the afternoon/.test(o), o); }
   if (kind === 'dentista') { const l = me.locator('[data-theirs] .theirs'); await l.waitFor({ timeout: 20000 }); check(/tarde/.test(await l.innerText()), await l.innerText()); }
   await me.getByRole('button', { name: 'Call now' }).click(); await them.getByRole('button', { name: kind === 'dentista' ? /Contestar/ : 'Answer' }).click({ timeout: 90000 });
   if (kind === 'dentist') { const l = (await me.locator('.talk li.line').allInnerTexts()).join(' ').replace(/\n/g, ' '); check(/press 1.*press 2.*press 3/i.test(l), l); }
