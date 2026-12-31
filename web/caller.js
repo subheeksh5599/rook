@@ -52,7 +52,13 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   async function connect(ac) {
     loadFrom = Date.now(); const made = await post('/api/calls', { plan: { name: S.name.trim(), goal: 'Draft.', talk: S.talk, sayDeaf: S.sayDeaf }, menu: !S.talk && !S.lang, ...(S.lang && !S.phone ? { lang: S.lang } : {}), ...(S.phone ? { phone: { number: S.number, code: S.code } } : {}) });
     call = made; side = new CallerSide(made.id, made.callerToken); wire(); onCall({ ...made, talk: S.talk, name: S.name.trim(), phone: S.phone, lang: S.lang });
-    side.openSession({ avatar: true, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return clip(sample.request).then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
+    side.openSession({ avatar: true, ac }).then(() => { S.ready = true; if (sample && S.screen === 'say' && !S.reading) return signRequest().then(gotRequest); }).catch(e => { S.noSigning = true; fail(new Error(`${e.message} You can still type.`)); }).finally(draw);
+  }
+  /** On the try page, Maya checks what was read and signs again if part of her request is missing, as a real caller would. */
+  async function signRequest() {
+    const missing = t => (sample.must ?? []).filter(w => !t.toLowerCase().includes(w)); let best = '';
+    for (let i = 0; i < 3; i++) { const t = await clip(sample.request) ?? ''; if (t && (!best || missing(t).length < missing(best).length)) best = t; if (best && !missing(best).length) break; S.missed = true; draw(); await new Promise(r => setTimeout(r, 900)); }
+    S.missed = false; return best;
   }
   async function gotRequest(text) {
     if (!text || text.length < 3) throw new Error('Rook could not read that. Please try again, or type it.');
@@ -74,7 +80,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       .on('unreadable', () => { S.error = 'Rook could not read that. Try again, or pick or type an answer.'; draw(); })
       .on('signing.partial', m => { S.partial = m.text; const p = main.querySelector('.partial'); if (p) p.textContent = m.text; })
       .on('clinic.speech', m => { S.talking = m.on; draw(); })
-      .on('avatar', m => { stream = m.stream; seen = false; view.srcObject = stream; draw(); })
+      .on('avatar', m => { stream = m.stream; seen = false; box.classList.remove('seen'); view.srcObject = stream; view.play().catch(() => {}); draw(); })
       .on('progress', m => { S.step = m; if (S.screen === 'say') draw(); })
       .on('session', m => { S.ready = m.ready; S.again = !m.ready && m.again; if (m.ready) { if (S.error === GONE) S.error = ''; } else if (!m.again) S.error = GONE; draw(); })
       .on('link', m => { S.offline = !m.up; draw(); })
@@ -83,13 +89,15 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   // Their last words, signed by the avatar. The caller can switch this on or off at any moment of the call.
   const GONE = 'Signing is not connected. You can still type or tap.';
   const sign = text => { if (text) S.heard = text; if (S.avatar && S.heard && S.ready) side.tell({ type: 'slg.render', text: S.heard }); };
-  // The avatar's picture is dark until its first frame arrives, so a note stands in until there is something to see.
+  // The avatar is drawn onto a canvas that starts as a still picture. Dark frames are skipped, so there is never an empty box.
+  // The video itself stays put outside the part of the page that is redrawn, because moving it can blank it.
+  const view = h('video', { class: 'behind', autoplay: true, muted: true, playsInline: true, 'aria-hidden': 'true', tabIndex: -1 }); root.append(view);
+  const face = h('canvas', { class: 'avatar', width: 628, height: 512, role: 'img', 'aria-label': 'Avatar signing their words in ASL' }), fx = face.getContext('2d'), box = h('div', { class: 'stage' }, face, h('p', { class: 'soon' }, 'The signer is getting ready…'));
+  const still = new Image(); still.onload = () => { if (!seen) { face.width = still.naturalWidth; face.height = still.naturalHeight; fx.drawImage(still, 0, 0); } }; still.src = '/signer.webp';
   let seen = false; const small = h('canvas', { width: 16, height: 12 }), sx = small.getContext('2d', { willReadFrequently: true });
-  const bright = () => { if (!view.videoWidth) return false; sx.drawImage(view, 0, 0, 16, 12); const d = sx.getImageData(0, 0, 16, 12).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length / 4 * 3) > 24; };
-  setInterval(() => { if (S.avatar && stream && !seen && bright()) { seen = true; box.classList.add('seen'); } }, 120);
+  const bright = () => { if (!view.videoWidth || view.readyState < 2) return false; sx.drawImage(view, 0, 0, 16, 12); const d = sx.getImageData(0, 0, 16, 12).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length / 4 * 3) > 40; };
+  const paint = () => { if (S.avatar && stream && bright()) { if (face.width !== view.videoWidth || face.height !== view.videoHeight) { face.width = view.videoWidth; face.height = view.videoHeight; } fx.drawImage(view, 0, 0); if (!seen) { seen = true; box.classList.add('seen'); } } requestAnimationFrame(paint); }; requestAnimationFrame(paint);
   const showAs = on => { S.avatar = on; localStorage.setItem('rook-avatar', on ? '1' : '0'); draw(); if (on) sign(); };
-  const view = h('video', { class: 'avatar', autoplay: true, muted: true, playsInline: true, 'aria-label': 'Avatar signing their words in ASL' });
-  const box = h('div', { class: 'stage' }, view, h('p', { class: 'soon' }, 'The signer is getting ready…'));
   const chooser = () => h('div', { class: 'show-as', role: 'radiogroup', 'aria-label': 'Show their words as' }, h('span', { class: 'lab' }, 'Their words'), [[false, 'Text'], [true, 'Sign language']].map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.avatar === v), onclick: () => showAs(v) }, t)));
   const flash = () => { navigator.vibrate?.([200, 100, 200]); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); };
 
@@ -115,7 +123,8 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
       const box = h('textarea', { rows: 3, maxLength: 300, value: S.typed ?? '', oninput: e => { S.typed = e.target.value; } });
       return [h('h1', {}, sample ? 'Maya signs what she needs' : S.talk ? 'What do you want to say first?' : 'What do you need?'),
         S.ready || S.noSigning ? null : h('div', { class: 'load', role: 'status' }, h('p', { class: 'wait' }, S.step?.step === 'waiting' ? (S.step.ahead ? `Waiting for a free signing line. You are number ${S.step.ahead}.` : 'Almost there. Sign-Speak is getting a signing line ready…') : S.step?.step === 'connecting' ? 'Connecting to Sign-Speak…' : 'Rook is getting ready…'), h('i', { class: 'bar-run' }), h('p', { class: 'fine' }, 'This usually takes 5 to 15 seconds. ', h('span', { class: 'secs' }))),
-        (S.ready || S.reading) && signer(t => gotRequest(t), S.reading || !sample ? null : [[sample.request, sample.requestText]]),
+        S.missed && h('p', { class: 'wait', role: 'status' }, 'Rook missed part of that, so Maya is signing it again.'),
+        (S.ready || S.reading) && !S.missed || S.reading ? signer(t => gotRequest(t), S.reading || !sample ? null : [[sample.request, sample.requestText]]) : null,
         !S.reading && !sample && h('form', { class: 'type', onsubmit: e => { e.preventDefault(); if (S.typed?.trim()) busy('Reading…', () => gotRequest(S.typed.trim()))(); } }, field('Or type it', box), h('button', { class: 'b', disabled: Boolean(S.busy) }, 'Use this'))];
     },
     plan: () => [

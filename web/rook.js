@@ -95,7 +95,7 @@ export class CallerSide extends Socket {
   event(m) {
     for (const x of [...this.waits]) if (x.f(m)) { this.waits.delete(x); x.r(m); }
     if (m.type === 'asr.transcript.delta') { if (!this.pending) this.send({ type: 'hearing' }); this.pending = true; }
-    if (m.type === 'asr.transcript.done') this.pending = false;
+    if (m.type === 'asr.transcript.done') { this.pending = false; this.finals = (this.finals ?? 0) + 1; }
     if (m.type === 'asr.transcript.delta') this.emit('clinic.partial', { text: m.text });
     if (m.type === 'asr.transcript.done' && m.text) this.send({ type: 'heard', text: m.text });
     if (m.type === 'slr.transcript.delta') this.emit('signing.partial', { text: m.text });
@@ -132,13 +132,16 @@ export class CallerSide extends Socket {
     this.stopLine(); const no = this.lineNo;
     const b = await this.ac.decodeAudioData(await (await fetch(url)).arrayBuffer()), s = this.ac.createBufferSource();
     if (no !== this.lineNo) return;
-    this.line = s; s.buffer = b; s.connect(this.into); s.start(); this.playAt = this.ac.currentTime + b.duration; await this.finishSpeech();
+    this.line = s; s.buffer = b; s.connect(this.into); s.start(); this.playAt = this.ac.currentTime + b.duration; await sleep(b.duration * 1000 + 700);
+    // The last words can arrive in several pieces, so wait until nothing more is on its way.
+    for (let i = 0, still = 0; i < 12 && still < 3 && no === this.lineNo; i++) { const n = this.finals ?? 0; if (this.pending && still) await this.finishSpeech(); else await sleep(450); still = this.pending || n !== (this.finals ?? 0) ? 1 : still + 1; }
+    if (no === this.lineNo) this.send({ type: 'line.done' }); // the whole recording has been heard
   }
   /** Muting for a moment makes speech recognition finish the sentence now, not seconds later. */
   async finishSpeech() {
-    const turn = this.turn;
+    const turn = this.turn, no = this.lineNo;
     await sleep(Math.max(0, (this.playAt - this.ac.currentTime) * 1000) + 200);
-    if (turn !== this.turn || !this.pending) return; // they started again, or the text is already in
+    if (turn !== this.turn || no !== this.lineNo || !this.pending) return; // they started again, or the text is already in
     const done = this.next(m => m.type === 'asr.transcript.done', 1500); this.tell({ type: 'asr.mute' }); this.muted = true; await done; this.unmute();
   }
   unmute() { if (this.muted) { this.muted = false; this.tell({ type: 'asr.unmute' }); } }
