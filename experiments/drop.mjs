@@ -21,7 +21,7 @@ try {
   await them.locator('button', { hasText: 'Hi love' }).first().click(); await me.locator('.q').first().waitFor({ timeout: 30000 }); at('question shown'); await p.waitForTimeout(1500);
   const cut = async () => { at('CUTTING the session'); await p.evaluate(() => window.cut()); };
   if (process.env.CUT === 'before') { await cut(); await p.waitForTimeout(1200); at('screen says:', await me.locator('.wait, .err').allInnerTexts()); }
-  await me.locator('button', { hasText: 'I am fine. How are you?' }).first().click({ timeout: 30000 }); if (process.env.CUT === 'during') { await p.waitForTimeout(1100); await cut(); } await Promise.race([me.getByRole('button', { name: 'Not that' }).waitFor({ timeout: 40000 }), me.locator('.err').waitFor({ timeout: 40000 })]);
+  await me.locator('button', { hasText: 'I am happy to talk with you.' }).first().click({ timeout: 30000 }); if (process.env.CUT === 'during') { await p.waitForTimeout(1100); await cut(); } await Promise.race([me.getByRole('button', { name: 'Not that' }).waitFor({ timeout: 40000 }), me.locator('.err').waitFor({ timeout: 40000 })]);
   at('RESULT', await me.locator('.err').count() ? `ERROR ${await me.locator('.err').innerText()}` : `read: ${await me.locator('.q').first().innerText()}`);
 } catch (e) { at('STUCK', e.message.split('\n')[0], '|', (await me.innerText().catch(() => '')).replace(/\n/g, ' / ').slice(0, 300)); }
 finally { await p.goto('about:blank').catch(() => {}); await b.close(); srv?.close(); srv?.closeAllConnections(); }

@@ -22,7 +22,7 @@ try {
   await tap(them, 'Answer'); at('answered'); await page.waitForTimeout(600); await shot('answered');
   if (process.env.MIC) { await heard(/sunday/i); at(`words: ${await them.locator('.talk li.clinic').last().innerText()}`); await shot('spoken'); await maya('Yes, I will come on Sunday.', /yes.*(come|sunday|there)/i, /^Yes/); await tap(them, 'Hang up'); }
   else if (kind === 'mum') {
-    await tap(them, 'Hi love! How are you?'); await heard(/how are you/i); await shot('question'); await maya("I am fine. How are you?", /good|fine|well|great/i);
+    await tap(them, 'Hi love! How are you?'); await heard(/how are you/i); await shot('question'); await maya("I am happy to talk with you.", /happy|glad|talk/i);
     await tap(them, 'Are you coming for dinner on Sunday at 6?'); await heard(/sunday/i); await shot('sunday'); await maya('Yes, I will come on Sunday.', /yes.*(come|sunday|there)/i, /^Yes/);
     await tap(them, 'Okay, see you soon. Bye!'); await page.waitForTimeout(1500); await tap(them, 'Hang up');
   } else if (kind === 'dentista') {
