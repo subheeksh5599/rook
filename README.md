@@ -20,6 +20,21 @@
 
 In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in about 15 seconds.
 
+## Make a real call
+
+The try page is practice: Maya is an avatar and the clinic's phone menu is ours. In the **[app](https://rook-asl.vercel.app/app)**, you are the caller and a real person answers.
+
+1. Choose who you are calling and type your name. Press **Next**. If something is missing, Rook tells you what.
+2. Send the link to the other person. They answer in their browser, with nothing to install.
+3. Sign to your camera, or type. Check what Rook will say, then press **Call now**.
+
+| | Try page | App |
+|---|---|---|
+| Who signs | An avatar, read live by IRIS 5 | You, on your camera |
+| Who answers | You play Mum or the dentist | Whoever you send the link to |
+| Phone menu and hold | Our practice line | Our practice line, for calls to an office |
+| Ringing an ordinary phone | No | Approved numbers only, [with a passcode](#calling-an-ordinary-phone) |
+
 <div align="center">
 
 [![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/36kyhnfiSgo)
@@ -38,7 +53,7 @@ In a hurry? Pick **Be Mum**. There is no menu or hold, so you are talking in abo
 
 </div>
 
-**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is built, and tested with a script standing in for the phone service.**
+**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is switched on for approved numbers, with a passcode. We tested it with a script standing in for the phone service.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -60,11 +75,12 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Whole calls, live | 8 of 8 finished on 29 December 2026 with Sign-Speak as the only speech service, using avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
 | Caller app | Live | [Open it](https://rook-asl.vercel.app/app), source in [web/caller.js](web/caller.js) |
 | Text or sign language during a call | Live. The caller can switch at any moment, and an avatar signs the other person's words. | [web/caller.js](web/caller.js), [experiments/avatar.mjs](experiments/avatar.mjs) |
+| Goodbyes, whole requests, phone menu and avatar | Checked in live English and Spanish calls on 31 December 2026 | [experiments/six.mjs](experiments/six.mjs) |
 | Talk live, and calls back | Live | [experiments/app.mjs](experiments/app.mjs) |
 | Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Built and signed. It opens the live app full screen. Tested on an emulator | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |
 | Try page, where you play Mum or the dentist | Live | [Open it](https://rook-asl.vercel.app/try), source in [web/try/](web/try/index.html) |
-| Calling an ordinary phone | Built. A full call finished with a script standing in for the phone service | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
+| Calling an ordinary phone | Switched on for approved numbers, with a passcode. A full call finished with a script standing in for the phone service | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
 | Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook-asl.vercel.app/try) |
 
 ## The 20-second pitch
@@ -73,6 +89,8 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 
 ## Table of contents
 
+- [Try it in a minute](#try-it-in-a-minute)
+- [Make a real call](#make-a-real-call)
 - [How a call goes](#how-a-call-goes)
 - [Who you can call](#who-you-can-call)
 - [When they speak another language](#when-they-speak-another-language)
@@ -97,7 +115,7 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 |---|---|---|---|---|
 | Say what you need in ASL | Settle likely questions and approve | Rook handles the menu and hold, camera off | See new questions in captions or sign, then answer | Result, transcript and your approvals |
 
-**And when they call you back,** you answer live in ASL and Rook speaks your replies.
+**And when they call you back,** you answer live in ASL and Rook speaks your replies. If they only repeat what you already agreed to and say goodbye, Rook ends the call. If their goodbye has anything new in it, you are asked first.
 
 ## Who you can call
 
@@ -139,9 +157,9 @@ In these calls, the dentist's question reached Maya's screen about 2.3 seconds a
 
 ## Calling an ordinary phone
 
-**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** This is built, and tested with a script standing in for the phone service. The live site uses browser calls.
+**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** We tested it with a script standing in for the phone service. On the live site it is switched on for approved numbers only.
 
-1. You choose **Ring their phone**, then enter the number and a passcode.
+1. You open the [app's phone page](https://rook-asl.vercel.app/app#phone), keep **Ring their phone** chosen, then enter the number and the passcode.
 2. Rook prepares its opening words, then asks Vonage, an internet phone company, to ring the number.
 3. They pick up and hear Rook say that it is an AI assistant calling for you.
 4. They talk normally. Vonage sends their voice to Rook, and Sign-Speak turns it into text.
@@ -155,7 +173,7 @@ They need no app, no link and no internet. You need internet and a camera.
 |---|---|
 | Whole call between two browsers | Works on the live site |
 | Whole phone call, with a script standing in for Vonage and the other person | Works |
-| The sign language switch on a phone call | Same screen as browser calls, not tested on a phone call |
+| The sign language switch on a phone call | Same screen as browser calls |
 | Spanish or French on a phone | Not built. Phone calls are in English only |
 | Someone ringing your own number | Not built. Call backs work in the browser demo only |
 
@@ -240,6 +258,7 @@ sequenceDiagram
 |---|---|---|
 | No private detail without approval | Approval gate | [gate.test.ts](test/gate.test.ts) |
 | No detail that nobody supplied | Approval gate | [gate.test.ts](test/gate.test.ts) |
+| A goodbye with a new day, time or fee goes to the caller | Call state | [call.test.ts](test/call.test.ts) |
 | No answer means follow up, never a guess | Call state | [call.test.ts](test/call.test.ts) |
 | The AI notice is in every opening line | Opening line | [gate.test.ts](test/gate.test.ts) |
 | Only approved numbers can be rung, and only with the passcode | Server | [phone.test.ts](test/phone.test.ts) |
@@ -258,7 +277,7 @@ sequenceDiagram
 ## Limitations
 
 - If the signing connection drops, Rook says so and reconnects by itself. In our two forced drops it was back in roughly 3 to 10 seconds. Typing and tapping keep working meanwhile.
-- IRIS often left out "Mom" when our avatar signed it, so check your first words before the call starts. You can edit them.
+- IRIS often left out "Mom" when our avatar signed it, so check your first words before the call starts. You can edit them. On the try page, Maya signs her request again if part of it was missed, up to three times.
 - Recognition will make mistakes. Names, numbers, dates, prices and "not" are checked before they are spoken.
 - Someone may still hang up on an AI assistant.
 - Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
@@ -299,7 +318,7 @@ You need an account with the phone service and an address where the internet can
 | `PHONE_CODE` | The passcode callers must enter |
 | `PHONE_ALLOWED` | The only numbers Rook may ring, with country code, separated by commas |
 
-`PHONE_CALLS_PER_DAY` sets the daily limit, which is 30 unless you change it.
+`PHONE_CALLS_PER_DAY` sets the daily limit, which is 30 unless you change it. **Ring their phone** then appears at `/app/#phone`.
 
 ## Tests
 
