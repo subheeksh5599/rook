@@ -67,3 +67,4 @@ fieldset { border: 0; padding: 0; display: grid; gap: 10px; } legend { padding: 
   .two.on { gap: 10px; } .on[data-view=maya] > .you, .on[data-view=you] > .maya { display: none; } .two.on .side { min-height: calc(100dvh - 170px); }
 }
 .theirs { display: block; font-size: 1rem; font-weight: 500; font-style: normal; } .talk .theirs { margin-top: 6px; padding-top: 6px; border-top: 1px solid currentColor; opacity: .85; } .means { display: block; font-weight: 500; font-size: .9375rem; }
+.need { font-weight: 800; background: var(--yellow); border-radius: 12px; padding: 10px 14px; } .need:empty { display: none; }

@@ -118,7 +118,7 @@ export function createServer(o: Options): http.Server {
     for (const dir of path.startsWith('/clips/') ? ['assets'] : ['web', 'landing']) { full = join(dir, name); s = await stat(full).catch(() => null); if (s) break; }
     if (s?.isDirectory()) { r.writeHead(308, { Location: `${path}/` }); return void r.end(); }
     if (!s?.isFile()) throw new HttpError(404, 'Not found.');
-    const h: Record<string, string | number> = { 'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes' };
+    const h: Record<string, string | number> = { 'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': /\.(html|js|css|json)$/.test(full) ? 'no-cache' : 'public, max-age=3600' };
     const range = q.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
     if (range && (range[1] || range[2])) {
       const start = range[1] ? Number(range[1]) : Math.max(0, s.size - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), s.size - 1) : s.size - 1;

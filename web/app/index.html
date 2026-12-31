@@ -6,13 +6,13 @@
 <title>Rook: make a call</title>
 <meta name="description" content="Make a phone call in ASL.">
 <meta name="theme-color" content="#FFC814">
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css?v=2">
 </head>
 <body>
 <nav class="bar"><a class="word" href="/">Rook</a><a href="/try/">Try it without a camera</a></nav>
 <main class="one"><section id="caller"></section><section id="share" class="share-box" hidden></section></main>
 <script type="module">
-import { caller } from '/caller.js'; import { h } from '/ui.js';
+import { caller } from '/caller.js?v=2'; import { h } from '/ui.js';
 const box = document.querySelector('#share');
 caller(document.querySelector('#caller'), { onCall: c => {
   if (c.phone) return;

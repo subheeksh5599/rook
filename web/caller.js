@@ -14,7 +14,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
   const alert = h('p', { class: 'sr', role: 'status' });
   root.classList.add('side', 'caller'); root.replaceChildren(h('header', {}, status, time, end), main, alert);
 
-  const fail = e => { S.busy = ''; S.reading = false; S.error = e.message; draw(); };
+  const fail = e => { S.busy = ''; S.reading = false; S.error = e.message; draw(); if (S.screen !== 'call') main.querySelector('.err')?.scrollIntoView({ block: 'center' }); };
   const busy = (t, f) => async () => { if (S.busy) return; S.busy = t; S.error = ''; draw(); try { await f(); } catch (e) { return fail(e); } S.busy = ''; draw(); };
   const btn = (text, on, kind = '', more = {}) => h('button', { class: `b ${kind}`, type: 'button', onclick: on, disabled: Boolean(S.busy), ...more }, text);
   const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
@@ -112,13 +112,13 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.talk === v), onclick: () => { S.talk = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
       S.canPhone && h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'How to reach them' }, [[true, 'Ring their phone', 'A normal phone call. They just pick up and talk.'], [false, 'Send a link', 'They answer in their browser.']].map(([v, t, d]) =>
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(S.phone === v), onclick: () => { S.phone = v; draw(); } }, h('b', {}, t), h('span', {}, d)))),
-      S.phone && field('Their phone number', h('input', { type: 'tel', value: S.number, maxLength: 24, autocomplete: 'off', placeholder: '+91 98765 43210', oninput: e => { S.number = e.target.value; go.disabled = !ok(); need.textContent = missing(); } })),
-      S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; go.disabled = !ok(); need.textContent = missing(); } })),
+      S.phone && field('Their phone number', h('input', { type: 'tel', value: S.number, maxLength: 24, autocomplete: 'off', placeholder: '+91 98765 43210', oninput: e => { S.number = e.target.value; need.textContent = ''; } })),
+      S.phone && field('Passcode', h('input', { type: 'password', value: S.code, maxLength: 60, autocomplete: 'off', oninput: e => { S.code = e.target.value; need.textContent = ''; } })),
       !S.phone && field('They speak', h('select', { onchange: e => { S.lang = e.target.value; } }, [['', 'English'], ...Object.entries(LANGS).map(([k, l]) => [k, l.name])].map(([v, t]) => h('option', { value: v, selected: S.lang === v }, t)))),
-      field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; go.disabled = !ok(); need.textContent = missing(); } })),
+      field('Your name', h('input', { value: S.name, maxLength: 60, autocomplete: 'name', oninput: e => { S.name = e.target.value; need.textContent = ''; } })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.avatar, onchange: e => { S.avatar = e.target.checked; localStorage.setItem('rook-avatar', S.avatar ? '1' : '0'); } }), h('span', {}, 'Show their words in sign language, with an avatar. The text stays on screen, and you can switch during the call.')),
-      go = btn('Next', () => { const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })(); }, 'go', { disabled: !ok() }),
-      need = h('p', { class: 'fine', role: 'status' }, missing()),
+      go = btn('Next', next, 'go'),
+      need = h('p', { class: 'need', role: 'alert' }),
     ],
     say: () => {
       const box = h('textarea', { rows: 3, maxLength: 300, value: S.typed ?? '', oninput: e => { S.typed = e.target.value; } });
@@ -166,9 +166,14 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     },
   };
   let need, go, planTimer = 0, loadFrom = Date.now();
-  /** Says what is still empty, so a grey button is never a mystery. */
-  const missing = () => { const m = [S.talk === null && 'choose who you are calling', S.phone && S.number.replace(/\D/g, '').length <= 7 && 'type their full phone number', S.phone && !S.code && 'type the passcode', !S.name.trim() && 'type your name'].filter(Boolean); return m.length ? `Before you can go on: ${m.join(', ')}.` : ''; };
-  const ok = () => S.talk !== null && S.name.trim().length > 0 && !S.busy && (!S.phone || (S.number.replace(/\D/g, '').length > 7 && S.code.length > 0));
+  /** Next always works as a button. If something is missing, it says what and goes there. The boxes are read again, because a browser can fill them in without telling the page. */
+  function next() {
+    const at = l => [...main.querySelectorAll('label.field')].find(f => f.firstChild.textContent === l)?.querySelector('input'), number = at('Their phone number'), code = at('Passcode'), name = at('Your name');
+    S.name = name.value; if (S.phone) { S.number = number.value; S.code = code.value; }
+    const m = S.talk === null ? ['Choose who you are calling, at the top.', main.querySelector('.pick button')] : S.phone && S.number.replace(/\D/g, '').length < 8 ? ['Type their full phone number, starting with + and the country code.', number] : S.phone && !S.code.trim() ? ['Type the passcode.', code] : !S.name.trim() ? ['Type your name.', name] : null;
+    if (m) { need.textContent = m[0]; m[1].scrollIntoView({ block: 'center' }); m[1].focus(); return; }
+    S.code = S.code.trim(); const ac = new AudioContext(); localStorage.setItem('rook-name', S.name.trim()); busy('Connecting…', async () => { await connect(ac); S.screen = 'say'; })();
+  }
   const later = () => { clearTimeout(planTimer); planTimer = setTimeout(sendPlan, 250); };
   const input = h('input', { maxLength: 400, 'aria-label': 'Type a reply', placeholder: 'Type a reply' });
   const typing = () => h('form', { class: 'type inline', onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; side.choose(t, S.question?.id ?? null, 'type'); input.value = ''; } }, input, h('button', { class: 'b' }, 'Say it'));
@@ -195,7 +200,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     main.querySelectorAll('video').forEach(v => v.play?.().catch(() => {}));
     clearInterval(tick); const beat = () => { time.textContent = on && since ? clock(Date.now() - since) : ''; const l = main.querySelector('.left'); if (l) l.textContent = ` ${clock(turnEnds - Date.now())} left`; const w = main.querySelector('.secs'); if (w) w.textContent = `${Math.round((Date.now() - loadFrom) / 1000)} s so far.`; }; beat(); if (on || (S.screen === 'say' && !S.ready)) tick = setInterval(beat, 1000);
   }
-  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else { draw(); fetch('/api/health').then(r => r.json()).then(j => { if (j.phone && location.hash === '#phone' && S.screen === 'start') { S.canPhone = S.phone = true; draw(); } }).catch(() => {}); }
+  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else { draw(); fetch('/api/health').then(r => r.json()).then(j => { if (j.phone && location.hash === '#phone' && S.screen === 'start') { S.canPhone = S.phone = true; S.talk ??= true; draw(); } }).catch(() => {}); }
   addEventListener('pagehide', () => { closeCam(); side?.closeSession().catch(() => {}); });
   return { leave: async () => { closeCam(); await side?.closeSession().catch(() => {}); side?.end(); } };
 }

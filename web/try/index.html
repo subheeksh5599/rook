@@ -6,7 +6,7 @@
 <title>Try Rook</title>
 <meta name="description" content="Play the other person in a Rook call. No camera or ASL needed.">
 <meta name="theme-color" content="#FFC814">
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css?v=2">
 </head>
 <body>
 <nav class="bar"><a class="word" href="/">Rook</a><a href="/app/">Use it yourself</a></nav>
@@ -17,7 +17,7 @@
 <p class="fine">Maya is made up and her signing comes from a computer-generated avatar. Everything else is live: IRIS reads each clip as it plays, and Rook works out the call as you talk.</p></section>
 </main>
 <script type="module">
-import { caller } from '/caller.js'; import { other } from '/other.js'; import { h } from '/ui.js'; import { words } from '/langs.js';
+import { caller } from '/caller.js?v=2'; import { other } from '/other.js'; import { h } from '/ui.js'; import { words } from '/langs.js';
 const clips = await (await fetch('/clips/clips.json')).json(), set = (...n) => n.map(k => [k, clips[k]]), page = document.querySelector('#page');
 const KINDS = {
   mum: { sample: { name: 'Maya Lee', talk: true, request: 'hi_mum', requestText: clips.hi_mum, answers: set('good', 'sunday', 'busy', 'work', 'repeat', 'love') }, title: 'You are Mum', lines: { first: ['Hi love! How are you?', 'Are you coming for dinner on Sunday at 6?', 'How is work?', 'Okay, see you soon. Bye!'] }, canCallBack: false },
