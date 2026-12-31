@@ -53,7 +53,7 @@ The try page is practice: Maya is an avatar and the clinic's phone menu is ours.
 
 </div>
 
-**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is switched on for approved numbers, with a passcode. We tested it with a script standing in for the phone service.**
+**Status: the web app is [live](https://rook-asl.vercel.app/try), with the other person answering in a browser. There is an Android app, tested on an emulator only. Calling an ordinary phone is switched on for approved numbers, with a passcode. Rook rang a real mobile phone in India on 31 December 2026. Full phone conversations were tested with a script standing in for the phone service.**
 
 Rook lets Deaf people make and take phone calls in ASL. It works through menus, waits on hold, and speaks for you. When the other person asks something new, it stops and asks you first.
 
@@ -80,7 +80,7 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 | Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026 | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Built and signed. It opens the live app full screen. Tested on an emulator | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |
 | Try page, where you play Mum or the dentist | Live | [Open it](https://rook-asl.vercel.app/try), source in [web/try/](web/try/index.html) |
-| Calling an ordinary phone | Switched on for approved numbers, with a passcode. A full call finished with a script standing in for the phone service | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
+| Calling an ordinary phone | Switched on for approved numbers, with a passcode. Rang a real mobile phone on 31 December 2026. A full conversation finished with a script standing in for the phone service | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
 | Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook-asl.vercel.app/try) |
 
 How we tested is explained once, under [Limitations](#limitations).
@@ -167,7 +167,7 @@ Other replies are machine translated in the same polite style. In our check of 3
 
 ## Calling an ordinary phone
 
-**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** We tested it with a script standing in for the phone service. On the live site it is switched on for approved numbers only.
+**The other person just answers a normal phone call. Only the Deaf caller uses Rook.** On the live site it is switched on for approved numbers only.
 
 1. You open the [app's phone page](https://rook-asl.vercel.app/app#phone), keep **Ring their phone** chosen, then enter the number and the passcode.
 2. Rook prepares its opening words, then asks Vonage, an internet phone company, to ring the number.
@@ -182,6 +182,7 @@ They need no app, no link and no internet. You need internet and a camera.
 | Part | Status |
 |---|---|
 | Whole call between two browsers | Works on the live site |
+| Ringing a real mobile phone from the live site | Rang on 31 December 2026. The call was ended before a conversation |
 | Whole phone call, with a script standing in for Vonage and the other person | Works |
 | The sign language switch on a phone call | Same screen as browser calls |
 | Spanish or French on a phone | Not built. Phone calls are in English only |
@@ -211,7 +212,7 @@ In our full test call, Rook asked about the date of birth, read the signed answe
 
 ## Architecture
 
-Everything here is built. The phone bridge was tested with a script standing in for the phone service.
+Everything here is built. The phone bridge has rung a real phone, and carried a full conversation with a script standing in for the phone service.
 
 ```mermaid
 flowchart TB
