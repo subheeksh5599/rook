@@ -393,3 +393,7 @@ The approval rule would stay the same in every language: nothing private or new 
 ## License
 
 [MIT](LICENSE)
+
+##judge note 
+
+after the submission i have made some changes like bug fixing and trying it on real phone call so in the submission form the data written is old.
