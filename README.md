@@ -95,7 +95,7 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 
 - **Who it affects:** about 1 million deaf and hard-of-hearing adults in the US use sign language ([national survey data, 2010 to 2018](https://doi.org/10.1093/deafed/enac031)).
 - **What video relay leaves open:** it puts an interpreter in the call, but you still have to stay on through the menu and the hold. US providers must answer 80% of calls within two minutes, so the rest can take longer ([FCC](https://www.fcc.gov/consumers/guides/video-relay-services)).
-- **What it costs people:** deaf callers using relay got a new doctor or dentist appointment 49% of the time. Hearing callers got one 64% of the time. The deaf callers also asked for an interpreter at the visit, and reported being hung up on frequently ([JAMA Network Open, 329 Idaho clinics](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2775364)).
+- **What it costs people:** deaf callers using relay got a new doctor or dentist appointment 49% of the time. Hearing callers got one 64% of the time. The deaf callers asked for an interpreter at the appointment, which US clinics [must provide when it's needed to communicate](https://www.ada.gov/resources/effective-communication/). Even so, about 1 in 4 of their requests failed over the interpreter, and callers reported being hung up on frequently ([JAMA Network Open, 329 Idaho clinics](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2775364)).
 
 More detail and limits of each figure are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
