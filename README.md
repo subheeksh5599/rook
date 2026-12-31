@@ -35,7 +35,7 @@ The try page is practice: Maya is an avatar and the clinic's phone menu is ours.
 | Phone menu and hold | Our practice line | Our practice line, for calls to an office |
 | Ringing an ordinary phone | No | Approved numbers only, [with a passcode](#calling-an-ordinary-phone) |
 
-**Judges: want to see Rook ring a real phone?** Email [komasubheeksh@gmail.com](mailto:komasubheeksh@gmail.com). I'll set up a test with you and send you the passcode. Rook only rings approved numbers, so please email first.
+**Judges: want to see Rook ring a real phone?** Email [komasubheeksh@gmail.com](mailto:komasubheeksh@gmail.com). I'll reply within 24 hours, set up a test with you and send you the passcode. Rook only rings approved numbers, so please email first.
 
 <div align="center">
 
