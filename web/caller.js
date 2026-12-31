@@ -192,7 +192,7 @@ export function caller(root, { sample = null, onCall = () => {} } = {}) {
     main.querySelectorAll('video').forEach(v => v.play?.().catch(() => {}));
     clearInterval(tick); const beat = () => { time.textContent = on && since ? clock(Date.now() - since) : ''; const l = main.querySelector('.left'); if (l) l.textContent = ` ${clock(turnEnds - Date.now())} left`; const w = main.querySelector('.secs'); if (w) w.textContent = `${Math.round((Date.now() - loadFrom) / 1000)} s so far.`; }; beat(); if (on || (S.screen === 'say' && !S.ready)) tick = setInterval(beat, 1000);
   }
-  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else { draw(); fetch('/api/health').then(r => r.json()).then(j => { if (j.phone && S.screen === 'start') { S.canPhone = S.phone = true; draw(); } }).catch(() => {}); }
+  if (sample) { S.screen = 'say'; const ac = new AudioContext(); busy('Connecting…', () => connect(ac))(); } else { draw(); fetch('/api/health').then(r => r.json()).then(j => { if (j.phone && location.hash === '#phone' && S.screen === 'start') { S.canPhone = S.phone = true; draw(); } }).catch(() => {}); }
   addEventListener('pagehide', () => { closeCam(); side?.closeSession().catch(() => {}); });
   return { leave: async () => { closeCam(); await side?.closeSession().catch(() => {}); side?.end(); } };
 }
