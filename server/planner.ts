@@ -136,8 +136,13 @@ export function sameRequest(request: string, goal: string, name: string): boolea
   const a = content(request), b = content(goal), who = content(name);
   return [...a].every(w => b.has(w) || who.has(w)) && [...b].every(w => a.has(w) || who.has(w));
 }
+/** IRIS often gives "move my appointment next week in the afternoon". This is the same request in natural order. The caller sees it before the call. */
+export const smooth = (s: string) => s
+  .replace(/\b((?:move|change|reschedule)\b[^.?!“”]*?\bappointment),? (?:to |for )?next week,?(?: (?:to|in|for|on|at))? (the|an|any) (morning|afternoon|evening)\b/gi, (_m, a: string, w: string, part: string) => `${a} to next week, ${w.toLowerCase() === 'any' ? 'any' : 'in the'} ${part.toLowerCase()}`)
+  .replace(/\b((?:move|reschedule)\b[^.?!“”]*?\bappointment) next week(?=[.!”]|$)/gi, '$1 to next week');
 /** Turns the signed request into one sentence about the caller, plus questions to settle first. */
-export async function brief(request: string, name: string, ask: Ask | null): Promise<{ goal: string; questions: string[]; from: 'model' | 'request' }> {
+export async function brief(signed: string, name: string, ask: Ask | null): Promise<{ goal: string; questions: string[]; from: 'model' | 'request' }> {
+  const request = smooth(signed);
   const plain = { goal: `The message from ${name.split(' ')[0]} is: “${request.trim().replace(/[.?!]*$/, '')}.”`, questions: ['Which days or times do not work?'], from: 'request' as const };
   if (!ask) return plain;
   try {
@@ -146,6 +151,6 @@ export async function brief(request: string, name: string, ask: Ask | null): Pro
     const known = facts(`x ${request} ${name}`), said = facts(`x ${b.goal}`);
     if ([...facts(b.goal)].some(f => !known.has(f)) || [...facts(request)].some(f => !said.has(f))) return plain;
     if (!sameRequest(request, b.goal, name)) return plain;
-    return { ...b, goal: b.goal.trim().replace(/[^.?!”"]$/, '$&.'), questions: b.questions.filter(q => !privateItem(q)), from: 'model' };
+    return { ...b, goal: smooth(b.goal).trim().replace(/[^.?!”"]$/, '$&.'), questions: b.questions.filter(q => !privateItem(q)), from: 'model' };
   } catch { return plain; }
 }

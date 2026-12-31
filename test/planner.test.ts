@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { brief, decide, menuKey, rules, sameRequest } from '../server/planner.ts';
+import { brief, decide, menuKey, rules, sameRequest, smooth } from '../server/planner.ts';
 import { mismatch } from '../server/facts.ts';
 import { MENU } from '../server/call.ts';
 import { plan } from './plan.ts';
@@ -75,4 +75,10 @@ test('a rewritten request must keep every word that matters and add none', () =>
   assert.ok(ok('Maya Lee would like to move a dentist appointment to next week in the afternoon.'));
   assert.ok(!ok('Maya Lee appreciates the assistance with rescheduling the appointment.')); assert.ok(!ok('Maya Lee would like to move an appointment to next week.')); assert.ok(!ok('Maya Lee urgently needs to move a dentist appointment to next week in the afternoon.'));
   assert.ok(!ok('Maya Lee would like to cancel the gym membership.', 'Please do not cancel my gym membership.'));
+});
+test('a signed request is put in natural order and keeps every detail', async () => {
+  for (const s of ['next week in the afternoon', 'next week to the afternoon', 'to next week in the afternoon', 'to next week, in the afternoon']) assert.equal(smooth(`I need to move my dentist appointment ${s}.`), 'I need to move my dentist appointment to next week, in the afternoon.');
+  assert.equal(smooth('Please move my dentist appointment next week to any afternoon.'), 'Please move my dentist appointment to next week, any afternoon.'); assert.equal(smooth('I need to move my dentist appointment next week.'), 'I need to move my dentist appointment to next week.');
+  for (const s of ['I need to cancel my appointment next week.', 'Can you come next week in the afternoon?']) assert.equal(smooth(s), s);
+  assert.match((await brief('I need to move my dentist appointment next week in the afternoon.', 'Maya Lee', null)).goal, /to next week, in the afternoon/);
 });

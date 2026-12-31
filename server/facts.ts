@@ -50,6 +50,14 @@ export function conflict(a: string, b: string): string | null {
   return left.length && right.length ? `${show(left)} or ${show(right)}` : null;
 }
 
+/** Days, dates, times and other numbers. Morning counts as AM, afternoon and evening as PM. */
+export function details(s: string): Set<string> {
+  const t = s.replace(/\b(good|nice|great|lovely|wonderful) (morning|afternoon|evening|day|night)\b/gi, '');
+  const out = new Set([...facts(t)].filter(f => /^\d/.test(f) || new RegExp(`^(${DAYS}|${MONTHS}|am|pm)$`).test(f)));
+  if (/\bmorning\b/i.test(t)) out.add('am'); if (/\b(afternoon|evening)\b/i.test(t)) out.add('pm'); if (/\bnext week\b/i.test(t)) out.add('next week');
+  return out;
+}
+
 export const COMMITS = /\b(yes|yeah|yep|sure|okay|ok|agreed?|accept|confirm(ed)?|perfect|sounds good|that works|works for|book it|go ahead|will take|i'll take|we'll take|she'll take|please book|please cancel|please charge)\b/i;
 
 const PRIVATE: [string, RegExp][] = [

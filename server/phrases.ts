@@ -89,7 +89,7 @@ export function byHand(lang: string, text: string, p: Plan, about = false): stri
   if ((w = at('(?:no |sorry )?i cannot (?:come|go|do it|do|make it|make)(?: on)? WHEN'))) return L.cannot(start, w, c);
   if ((w = at('(?:sorry )?i am busy(?: on)? WHEN'))) return L.busy(start === 'sorry', w, c);
   const name = text.match(/^The name is (.+)\.$/); if (name) return L.name(name[1]!);
-  const move = t.match(/^(?:please|i need to|i want to|i would like to) (?:move|change) my dentist appointment (?:to )?next week(?: to| in)? (?:any|the) (afternoon|evening)(?: is fine| works)?$/) ?? t.match(/^\S+ would like to move (?:a|the|her|his|their) dentist appointment to next week any (afternoon|evening)$/);
-  if (move) return L.move(move[1] === 'evening', / my dentist /.test(t) && !about ? null : c.first);
+  const move = t.match(/^(?:please|i need to|i have to|i want to|i would like to) (?:move|change|reschedule) (?:my|our|the) dentist appointment (?:to |for )?next week(?: to| in| for| on)? (?:any|the|an) (afternoon|evening)(?: is fine| works)?$/) ?? t.match(/^\S+ would like to move (?:a|the|her|his|their) dentist appointment to next week any (afternoon|evening)$/);
+  if (move) return L.move(move[1] === 'evening', /^(?:please|i) /.test(t) && !about ? null : c.first);
   const r = REPLIES.find(([re]) => re.test(t)); return r ? L.reply(c)[r[1]] : null;
 }

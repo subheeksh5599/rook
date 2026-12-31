@@ -28,6 +28,8 @@ export function changed(before: string, after: string): string | null {
   const a = hard(before), b = hard(after), lost = [...a].filter(f => !b.has(f)), added = [...b].filter(f => !a.has(f));
   const show = (x: string[]) => x.map(f => (/^[ap]m$/.test(f) ? f.toUpperCase() : cap(f))).join(' ');
   if (lost.length || added.length) return lost.length ? `“${show(lost)}” may be lost${added.length ? `, and may come out as “${show(added)}”` : ''} in translation.` : `The translation may add “${show(added)}”.`;
+  // "Tarde" is both afternoon and evening, so only a part of the day that is gone altogether counts.
+  const part = before.match(/\b(morning|afternoon|evening)\b/i)?.[0]; if (part && !/\b(morning|noon|afternoon|evening|night|tonight|[ap]\.?m)\b/i.test(clock(after))) return `“${cap(part.toLowerCase())}” may be lost in translation.`;
   return NOT.test(before) !== NOT.test(after) ? 'The translation may change what you are saying no to.' : null;
 }
 

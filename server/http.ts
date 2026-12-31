@@ -22,7 +22,7 @@ const CallerMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('heard'), text: text(600) }), z.object({ type: z.literal('signed'), text: z.string().max(600) }),
   z.object({ type: z.literal('confirm'), draftId: z.string().max(60) }), z.object({ type: z.literal('discard') }),
   z.object({ type: z.literal('choose'), text: text(400), via: z.enum(['tap', 'type']), questionId: z.string().max(60).nullable().default(null) }),
-  z.object({ type: z.literal('hearing') }), z.object({ type: z.literal('trouble'), what: text(160) }), z.object({ type: z.literal('stop') }), z.object({ type: z.literal('hangup') }),
+  z.object({ type: z.literal('hearing') }), z.object({ type: z.literal('line.done') }), z.object({ type: z.literal('trouble'), what: text(160) }), z.object({ type: z.literal('stop') }), z.object({ type: z.literal('hangup') }),
 ]);
 const ClinicMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('answer') }), z.object({ type: z.literal('callback') }), z.object({ type: z.literal('hangup') }),
@@ -175,7 +175,7 @@ export function createServer(o: Options): http.Server {
       case 'plan': if (EMERGENCY.test(m.plan.goal)) throw new HttpError(422, NO_EMERGENCY); return c.setPlan(m.plan);
       case 'start': return ring(c); case 'accept': return c.accept(); case 'decline': return c.decline();
       case 'trouble': return void console.error('signing', c.id, m.what.replace(/[^\w .,:()-]/g, ''));
-      case 'heard': return c.heard(m.text); case 'hearing': return c.hearing(); case 'signed': return c.signed(m.text); case 'confirm': return c.confirm(m.draftId);
+      case 'heard': return c.heard(m.text); case 'hearing': return c.hearing(); case 'line.done': return c.lineDone(); case 'signed': return c.signed(m.text); case 'confirm': return c.confirm(m.draftId);
       case 'discard': return c.discard(); case 'choose': return c.choose(m.text, m.via, m.questionId); case 'stop': return c.stopVoice(); case 'hangup': return c.hangUp('caller');
     }
   }

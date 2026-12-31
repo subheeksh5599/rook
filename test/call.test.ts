@@ -10,7 +10,7 @@ import { tidy } from '../server/reader.ts';
 
 const made: string[] = [];
 const voice: Voice = { prepare: t => { made.push(t); return Buffer.from(t).toString('hex').padEnd(40, '0').slice(0, 40); }, get: () => Promise.resolve(Buffer.from('mp3')) };
-const fast: Timing = { answerMs: 80, nudgeMs: 60, settleMs: 2, recheckMs: 10, holdMs: 60, menuRepeatMs: 1000, joinMs: 60, byeMs: 20 };
+const fast: Timing = { answerMs: 80, nudgeMs: 60, settleMs: 2, recheckMs: 10, holdMs: 60, menuRepeatMs: 1000, joinMs: 60, byeMs: 20, menuSettleMs: 5 };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 function call(timing: Partial<Timing> = {}, withMenu = false, transcribe?: (b: Buffer) => Promise<string>) {
   const out: { to: Role; msg: Out }[] = [];
@@ -186,4 +186,21 @@ test('a chat ends by itself only when both have said goodbye', async () => {
 });
 test('a phone menu nobody can hear does not hold the call up forever', async () => {
   const { c, out } = call({ menuRepeatMs: -10_980 }, true); c.start(); await wait(70); assert.equal(c.state, 'hold'); assert.equal(out.filter(o => o.msg.type === 'pressed').length, 1); assert.equal(out.find(o => o.msg.type === 'pressed')!.msg.keys, '1'); c.dispose();
+});
+const settledCall = async () => { const x = live(); await say(x.c, 'We have Tuesday at 3 PM. Would that work?'); x.c.choose('Yes, I can come on Tuesday afternoon.', 'type', x.c.question!.id); await say(x.c, 'Your confirmation number is 4719.'); x.c.callBack(); x.c.accept(); await say(x.c, 'Hi, Monday at 10 AM just opened up. Would you like it?'); assert.equal(x.c.state, 'your_turn'); return x; };
+test('a goodbye that only repeats the deal ends the call without asking again', async () => {
+  const { c, out } = await settledCall(); c.choose("No, that doesn't work.", 'tap', c.question!.id); out.length = 0;
+  await say(c, "No problem, we'll keep Tuesday at 3 PM. Goodbye."); assert.equal(c.state, 'done'); assert.ok(!out.some(o => o.msg.type === 'question')); assert.ok(!out.some(o => /checking with/.test(String(o.msg.text)))); assert.equal(c.earlier?.confirmation, '4719'); assert.match(c.result!.summary, /keep Tuesday at 3 PM/);
+  const b = await settledCall(); b.c.choose("No, that doesn't work.", 'tap', b.c.question!.id); await say(b.c, "No problem, we'll keep Tuesday at 3 PM."); assert.equal(b.c.state, 'live'); assert.equal(b.c.question, null); await say(b.c, 'Goodbye.'); assert.equal(b.c.state, 'done');
+});
+test('a goodbye with anything new in it still goes to the caller', async () => {
+  for (const s of ["Okay, we'll put you down for Monday at 10 AM. Goodbye.", "We'll keep Tuesday at 4 PM. Goodbye.", "We'll keep Tuesday morning. Goodbye.", "Then we'll cancel Tuesday at 3 PM. Goodbye.", "We'll keep Tuesday at 3 PM, but there is a $50 fee. Goodbye.", 'Please bring your insurance card. Goodbye.']) { const { c } = await settledCall(); c.choose("No, that doesn't work.", 'tap', c.question!.id); await say(c, s); assert.equal(c.state, 'your_turn', s); c.dispose(); }
+  const m = await settledCall(); m.c.choose('Yes, I can come on Monday morning.', 'type', m.c.question!.id); await say(m.c, "We'll keep Tuesday at 3 PM. Goodbye."); assert.equal(m.c.state, 'your_turn'); m.c.dispose();
+});
+test('the whole phone menu is heard, even when a pause splits it', async () => {
+  const { c } = call({ menuSettleMs: 40 }, true); c.start(); c.heard('Thank you for calling Maple Street Dental. For appointments, press 1; for billing.'); await wait(15); assert.equal(c.state, 'menu'); c.heard('press 2. To speak to someone else, press 3.'); await wait(70);
+  assert.equal(c.state, 'hold'); assert.equal(c.record.find(e => e.who === 'line')!.text, 'Thank you for calling Maple Street Dental. For appointments, press 1. For billing, press 2. To speak to someone else, press 3.'); c.dispose();
+});
+test('Rook presses a key as soon as the menu has finished playing', async () => {
+  const { c } = call({ menuSettleMs: 5000 }, true); c.start(); c.heard('For appointments, press 1. For billing.'); await wait(20); assert.equal(c.state, 'menu'); c.heard('Press 2.'); c.lineDone(); await wait(20); assert.equal(c.state, 'hold'); c.dispose();
 });

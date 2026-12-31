@@ -1,7 +1,7 @@
 // One phone call: its state, its questions and its record.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { FIXED, Gate, Refused, type FixedId, type Line, type Plan } from './gate.ts';
-import { conflict, facts, joinDigits, mismatch } from './facts.ts';
+import { conflict, details, facts, joinDigits, mismatch, privateItem } from './facts.ts';
 import { decide, menuKey, rules, type Ask, type Decision } from './planner.ts';
 import type { Read } from './reader.ts';
 import type { Voice } from './signspeak.ts';
@@ -12,14 +12,18 @@ export type Role = 'caller' | 'clinic';
 export type Out = Record<string, unknown> & { type: string };
 type Question = { id: string; heard: string; short: string; options: string[]; item: string | null; deadline: number; unsure: string | null };
 type Entry = { at: number; who: 'rook' | 'clinic' | 'line' | 'system'; text: string; theirs?: string; approvalId?: string; kind?: Line['kind'] };
-export type Timing = { answerMs: number; nudgeMs: number; settleMs: number; recheckMs: number; holdMs: number; menuRepeatMs: number; joinMs: number; byeMs: number };
-export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550, recheckMs: 1500, holdMs: 12_000, menuRepeatMs: 8_000, joinMs: 1500, byeMs: 4000 };
+export type Timing = { answerMs: number; nudgeMs: number; settleMs: number; recheckMs: number; holdMs: number; menuRepeatMs: number; joinMs: number; byeMs: number; menuSettleMs: number };
+export const TIMING: Timing = { answerMs: 45_000, nudgeMs: 20_000, settleMs: 550, recheckMs: 1500, holdMs: 12_000, menuRepeatMs: 8_000, joinMs: 1500, byeMs: 4000, menuSettleMs: 7000 };
 
 // Recognition sometimes returns a service message in place of a translation.
 const JUNK = /model outputs?|nothing to translate|resend the captions|as an ai\b|^\W*$/i;
 /** Both people have to say goodbye before Rook ends a call. */
 export const BYE = /\b(bye|goodbye|see (you|ya)( (soon|later|then|on|there)\b|[.!]?$)|talk (to you )?(soon|later)|take care)/i;
 export const MENU = 'Thank you for calling Maple Street Dental. This is a practice line. For appointments, press 1. For billing, press 2. To speak to someone else, press 3.';
+/** Words that mean something is still open or has changed, so the caller must see it. */
+const OPEN = /\?|\$|\b(cancel\w*|instead|unless|but|except|however|only|change[ds]?|mov(e|ed|ing)|fees?|costs?|charges?|deposit|pay|bring|need|must|have to|should|please|if|not|cannot|unable|call (us|me|back)|let (us|me) know)\b|n['’]t\b/i;
+const KEPT = /\b(keep|keeping|kept|booked|confirmed|scheduled|all set|down for|reserved|still (have|there|on)|stays?|see you)\b/i;
+const NO = /\b(no|not|cannot|never)\b|n['’]t\b/i;
 const AGAIN = 'Sorry, could you say that again, please?';
 /** When the call is translated, Rook says so. */
 const also = (s: string) => s.replace("I'm transcribing this call", "I'm transcribing and translating this call");
@@ -151,7 +155,9 @@ export class Call {
     this.settle();
   }
   /** More words are on the way, so do not answer half a sentence. */
-  hearing() { if (this.read && this.listening()) return; if (this.heardParts.length) this.after('settle', 2500, () => this.flush()); }
+  hearing() { if (this.read && this.listening()) return; if (this.heardParts.length) this.after('settle', this.state === 'menu' ? this.t.menuSettleMs : 2500, () => this.flush()); }
+  /** The practice menu has played to its end, so there is nothing more to wait for. */
+  lineDone() { if (this.state === 'menu') this.after('settle', this.t.settleMs, () => this.flush()); }
   typed(text: string) { if (this.tongue) return this.foreign(this.tongue, text.trim()); if (this.state === 'live' || this.state === 'your_turn' || (this.state === 'hold' && this.personOn)) this.handle(text.trim()); }
 
   /** Words in their language. The caller gets the English, with the original kept beside it. */
@@ -190,6 +196,17 @@ export class Call {
     const a = this.gate.approve(text, via, this.question?.heard ?? null);
     this.draft = null; this.clearQuestion(); this.setState('live');
     this.say({ kind: 'approved', approvalId: a.id }); this.goodbye('caller', text);
+  }
+
+  /** Their goodbye ends the call, and a repeat of the deal needs no answer, but only if nothing in it is new to the caller. */
+  private settled(text: string): 'end' | 'known' | null {
+    const used = [...this.gate.approvals.values()].filter(a => a.usedAt);
+    if (this.chat || this.question || !used.length || OPEN.test(text) || privateItem(text) || rules(text, this.gate.plan, [])?.action === 'finish') return null;
+    // Only the latest thing the caller said yes to counts as the deal.
+    const deal = used.filter(a => !NO.test(a.text)).map(a => details(`${a.text} ${a.question ?? ''}`)).filter(d => d.size).at(-1), said = details(text);
+    if (this.earlier) for (const f of details(this.earlier.confirmation)) said.delete(f);
+    if ([...said].some(f => !deal?.has(f))) return null;
+    return BYE.test(text) ? 'end' : said.size && KEPT.test(text) ? 'known' : null;
   }
 
   /** When both have said goodbye, the call ends by itself. If either one carries on talking, it does not. */
@@ -239,10 +256,11 @@ export class Call {
   }
 
   private settle() {
-    this.after('settle', this.t.settleMs, () => { if (!this.speaking) this.flush(); });
+    this.after('settle', this.state === 'menu' ? this.t.menuSettleMs : this.t.settleMs, () => { if (!this.speaking) this.flush(); });
   }
   private flush() {
-    const live = this.heardParts.join(' '); this.heardParts = [];
+    let live = this.heardParts.join(' '); this.heardParts = [];
+    if (this.state === 'menu') live = live.replace(/[.,;:]? press (?=\d|one|two|three)/gi, ', press ').replace(/; (?=for|to)\b/gi, '. ').replace(/([.!?] )([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase()); // a pause can split the menu in odd places
     const pcm = Buffer.concat(this.audio); this.audio = [];
     const seconds = pcm.length / 32_000 - 0.75;
     if (!this.transcribe || seconds < 0.4 || !['live', 'your_turn', 'hold'].includes(this.state)) { if (live) this.handle(live); return; }
@@ -287,6 +305,11 @@ export class Call {
     if (from === 'your_turn' && count(text) < 6 && /^(hello|are you (still )?there|hi|you there)\b/i.test(text)) return void this.say({ kind: 'fixed', id: 'waiting' });
     if (from === 'menu') { const k = menuKey(joinDigits(text), `${this.gate.plan.goal} ${this.gate.plan.notes}`, this.menuPlays > 1); if (k) this.press(k); return; }
     this.goodbye('clinic', text); if (this.byes.clinic && this.byes.caller) return;
+    const settled = this.settled(text); if (settled === 'known') return; // they are only repeating what the caller agreed to
+    if (settled === 'end') {
+      const last = this.lastApproved(); this.result = { approved: last, confirmation: null, summary: `They said: “${text}”` };
+      if (!last || !BYE.test(last)) this.say({ kind: 'fixed', id: 'bye' }); this.setState('done'); return;
+    }
     // When the caller is in the conversation, the words go up at once.
     const quick = this.direct ? rules(text, this.gate.plan, []) : null;
     if (this.direct && (this.chat || quick?.action !== 'finish') && !(quick?.action === 'wait' && (/^(hello|hi|hey)\W*$/i.test(text) || !/\?|how are you/i.test(text)))) this.turn({ action: 'ask', short: text, options: [] }, text);

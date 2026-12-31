@@ -71,3 +71,6 @@ test('what Maya signs on the try page has hand-written Spanish and French, howev
 test('stiff questions reach Maya in everyday English', () => {
   assert.equal(natural('We have Tuesday at 3 PM. Is it good for you?'), 'We have Tuesday at 3 PM. Does that work for you?'); assert.equal(natural('A space opened up on Monday at 10 AM. Do you want it?'), 'A space opened up on Monday at 10 AM. Would you like it?'); assert.equal(natural('Is it good for your mother?'), 'Is it good for your mother?');
 });
+test('a part of the day that is lost in translation is noticed', () => {
+  assert.match(changed('Move it to next week, in the afternoon.', 'Move it to next week.')!, /Afternoon/); assert.equal(changed('I can come on Tuesday afternoon.', 'I can come on Tuesday evening.'), null); assert.equal(changed('Tuesday at 3 in the afternoon', 'Tuesday at 3 PM'), null);
+});
