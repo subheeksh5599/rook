@@ -35,6 +35,8 @@ The try page is practice: Maya is an avatar and the clinic's phone menu is ours.
 | Phone menu and hold | Our practice line | Our practice line, for calls to an office |
 | Ringing an ordinary phone | No | Approved numbers only, [with a passcode](#calling-an-ordinary-phone) |
 
+**Judges: want to see Rook ring a real phone?** Email [komasubheeksh@gmail.com](mailto:komasubheeksh@gmail.com). I'll set up a test with you and send you the passcode. Rook only rings approved numbers, so please email first.
+
 <div align="center">
 
 [![Demo video](https://img.shields.io/badge/demo-2%20min%20video-FF5232)](https://youtu.be/36kyhnfiSgo)
