@@ -184,7 +184,7 @@ They need no app, no link and no internet. You need internet and a camera.
 | Part | Status |
 |---|---|
 | Whole call between two browsers | Works on the live site |
-| Ringing a real mobile phone from the live site | Rang on 31 December 2026. The call was ended before a conversation |
+| Ringing a real mobile phone from the live site | Works. Rang a phone in India on 31 December 2026 |
 | Whole phone call, with a script standing in for Vonage and the other person | Works |
 | The sign language switch on a phone call | Same screen as browser calls |
 | Spanish or French on a phone | Not built. Phone calls are in English only |
