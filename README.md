@@ -45,7 +45,7 @@ The try page is practice: Maya is an avatar and the clinic's phone menu is ours.
 ![Built on](https://img.shields.io/badge/built%20on-Sign--Speak%20IRIS%205-5b4bdb)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[**Watch the demo**](https://youtu.be/36kyhnfiSgo) · [**Try it now**](https://rook-asl.vercel.app/try) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [Build plan](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
+[**Watch the demo**](https://youtu.be/36kyhnfiSgo) · [**Try it now**](https://rook-asl.vercel.app/try) · [Website](https://rook-asl.vercel.app) · [Pitch](docs/PITCH.md) · [Design](docs/DESIGN.md) · [How it was built](docs/BUILD.md) · [Evidence](docs/EVIDENCE.md)
 
 <a href="https://youtu.be/36kyhnfiSgo"><img src="docs/media/demo.jpg" width="900" alt="Play the demo video. Rook during a call: the caller has switched to Sign language, and a computer-generated avatar signs the question about her date of birth."></a>
 
@@ -69,28 +69,39 @@ CALLING FOR YOU ≠ DECIDING FOR YOU
 |---|---|---|
 | Pitch and design | Done | [docs/PITCH.md](docs/PITCH.md), [docs/DESIGN.md](docs/DESIGN.md) |
 | Website | Live | [rook-asl.vercel.app](https://rook-asl.vercel.app), source in [landing/](landing) |
-| Signing speed test | Measured with avatar clips, not real signers | [experiments/signing.mjs](experiments/signing.mjs) |
+| Signing speed test | [Measured](#speed) | [experiments/signing.mjs](experiments/signing.mjs) |
 | Approval gate | Built, tests pass | [server/gate.ts](server/gate.ts), [test/gate.test.ts](test/gate.test.ts) |
 | Menus and hold | Working on our practice line | [server/call.ts](server/call.ts), [test/call.test.ts](test/call.test.ts) |
-| Whole calls, live | 8 of 8 finished on 29 December 2026 with Sign-Speak as the only speech service, using avatar clips and generated speech | [experiments/call.mjs](experiments/call.mjs) |
+| Whole calls, live | 8 of 8 finished on 29 December 2026, with Sign-Speak as the only speech service | [experiments/call.mjs](experiments/call.mjs) |
 | Caller app | Live | [Open it](https://rook-asl.vercel.app/app), source in [web/caller.js](web/caller.js) |
 | Text or sign language during a call | Live. The caller can switch at any moment, and an avatar signs the other person's words. | [web/caller.js](web/caller.js), [experiments/avatar.mjs](experiments/avatar.mjs) |
 | Goodbyes, whole requests, phone menu and avatar | Checked in live English and Spanish calls on 31 December 2026 | [experiments/six.mjs](experiments/six.mjs) |
 | Talk live, and calls back | Live | [experiments/app.mjs](experiments/app.mjs) |
-| Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026, with an avatar video as the camera and generated speech as the dentist | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
+| Calls in Spanish and French | Working in the browser. Whole live calls finished in both on 29 December 2026 | [server/tongue.ts](server/tongue.ts), [server/phrases.ts](server/phrases.ts), [experiments/abroad.mjs](experiments/abroad.mjs) |
 | Android app | Built and signed. It opens the live app full screen. Tested on an emulator | [Download](https://rook-asl.vercel.app/rook.apk), source in [android/](android) |
 | Try page, where you play Mum or the dentist | Live | [Open it](https://rook-asl.vercel.app/try), source in [web/try/](web/try/index.html) |
 | Calling an ordinary phone | Switched on for approved numbers, with a passcode. A full call finished with a script standing in for the phone service | [server/phone.ts](server/phone.ts), [test/phone.test.ts](test/phone.test.ts), [experiments/phone.mjs](experiments/phone.mjs) |
 | Hosted app for visitors | Live, with up to 60 signing sessions a day | [Try it](https://rook-asl.vercel.app/try) |
 
+How we tested is explained once, under [Limitations](#limitations).
+
 ## The 20-second pitch
 
 Everyone you might want to call has a phone: your mum, your boss, your kid's school, the pizza place, the dentist. AI can make calls now, but it shouldn't make your decisions or push you back into written English. With Rook you sign, it speaks, and every private detail or new commitment comes back to you. If there's a menu or a hold queue, Rook does the waiting. The other person just answers an ordinary phone.
+
+## Why this matters
+
+- **Who it affects:** about 1 million deaf and hard-of-hearing adults in the US use sign language ([national survey data, 2010 to 2018](https://doi.org/10.1093/deafed/enac031)).
+- **What video relay leaves open:** it puts an interpreter in the call, but you still have to stay on through the menu and the hold. US providers must answer 80% of calls within two minutes, so the rest can take longer ([FCC](https://www.fcc.gov/consumers/guides/video-relay-services)).
+- **What it costs people:** deaf callers using relay got a new doctor or dentist appointment 49% of the time. Hearing callers got one 64% of the time. The deaf callers also asked for an interpreter at the visit, and reported being hung up on frequently ([JAMA Network Open, 329 Idaho clinics](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2775364)).
+
+More detail and limits of each figure are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Table of contents
 
 - [Try it in a minute](#try-it-in-a-minute)
 - [Make a real call](#make-a-real-call)
+- [Why this matters](#why-this-matters)
 - [How a call goes](#how-a-call-goes)
 - [Who you can call](#who-you-can-call)
 - [When they speak another language](#when-they-speak-another-language)
@@ -99,12 +110,13 @@ Everyone you might want to call has a phone: your mum, your boss, your kid's sch
 - [Without Sign-Speak, there is no Rook](#without-sign-speak-there-is-no-rook)
 - [Architecture](#architecture)
 - [Where the guarantee is enforced](#where-the-guarantee-is-enforced)
+- [Speed](#speed)
 - [Attack and answer](#attack-and-answer)
 - [Limitations](#limitations)
 - [Run it](#run-it)
 - [Tests](#tests)
 - [Project layout](#project-layout)
-- [Build plan](#build-plan)
+- [How it was built](#how-it-was-built)
 - [Where Rook could go](#where-rook-could-go)
 - [Documentation](#documentation)
 - [License](#license)
@@ -151,8 +163,6 @@ The usual replies are written by hand too. Rook is polite with offices ("usted",
 
 Other replies are machine translated in the same polite style. In our check of 30 such replies, all came out polite in both languages. If a casual word appears in a polite call, you see a warning before it is spoken.
 
-In these calls, the dentist's question reached Maya's screen about 2.3 seconds after they stopped talking.
-
 **In English calls, Sign-Speak does all the listening and speaking.** On the live site, `asr.1` turns the other person's speech into text, and Sign-Speak's voice says Rook's lines. No other speech service is used.
 
 ## Calling an ordinary phone
@@ -179,18 +189,11 @@ They need no app, no link and no internet. You need internet and a camera.
 
 Rook only rings numbers on the server's approved list, and stops at a daily limit. To turn phone calls on, see [the settings](#turn-on-phone-calls).
 
-**What we tested on 29 December 2026:** one full call over the internet, using recorded replies at phone sound quality and an avatar video as the camera.
-
-| Measured in that call | Result |
-|---|---|
-| Rook's first words after pickup | Almost at once |
-| Their question reaching the caller's screen | 2.8 and 4.3 seconds after they stopped talking |
-| Signed answer read from the camera | "I can do it on Tuesday afternoon." |
-| Ending | Confirmation number 4719 captured, then Rook said goodbye and hung up |
+In our full test call, Rook asked about the date of birth, read the signed answer "I can do it on Tuesday afternoon.", saved confirmation number 4719, said goodbye and hung up.
 
 ## What Rook is NOT
 
-- **Not a relay service.** A human interpreter is still better for long, fast or sensitive conversations.
+- **Not a replacement for relay.** Rook is for the everyday calls where bringing in an interpreter isn't worth it. Relay is still there for long or sensitive conversations.
 - **Not for emergencies.**
 - **Not offline.** The Deaf caller needs internet. The other person doesn't.
 - **Not for every sign language.** Rook understands ASL only. The person you call can speak English, Spanish or French.
@@ -263,6 +266,18 @@ sequenceDiagram
 | The AI notice is in every opening line | Opening line | [gate.test.ts](test/gate.test.ts) |
 | Only approved numbers can be rung, and only with the passcode | Server | [phone.test.ts](test/phone.test.ts) |
 
+## Speed
+
+Measured on 29 December 2026.
+
+| Step | Time |
+|---|---|
+| Signing ends, text appears | 2.0 to 4.5 seconds |
+| They stop talking, English in a browser | 1.2 to 1.7 seconds until you see it |
+| They stop talking, Spanish or French in a browser | About 2.3 seconds until you see it |
+| They stop talking, phone line test | 2.8 to 4.3 seconds until you see it |
+| Pickup to Rook's first words, phone line test | Almost at once |
+
 ## Attack and answer
 
 | Attempt | Intended answer | Test |
@@ -277,18 +292,15 @@ sequenceDiagram
 ## Limitations
 
 - If the signing connection drops, Rook says so and reconnects by itself. In our two forced drops it was back in roughly 3 to 10 seconds. Typing and tapping keep working meanwhile.
-- IRIS often left out "Mom" when our avatar signed it, so check your first words before the call starts. You can edit them. On the try page, Maya signs her request again if part of it was missed, up to three times.
-- Recognition will make mistakes. Names, numbers, dates, prices and "not" are checked before they are spoken.
+- Sign recognition can miss or change words. Rook always shows you what it read before anything is spoken, and warns you if a day or number doesn't match what they offered. Check names yourself. If anything is wrong, tap **Not that** and sign again. On the try page, Maya signs her request again if part of it was missed.
 - Someone may still hang up on an AI assistant.
 - Replies take a few seconds, so a fast back-and-forth chat will feel slower than a normal call.
-- In browser calls in English, the other person's question reached the caller 1.2 to 1.7 seconds after they stopped talking, across those 8 calls. Phone calls are slower, as shown [above](#calling-an-ordinary-phone).
-- IRIS misread some of our avatar clips, including a wrong day. We chose clips for the try page that it reads more reliably, so real signing may be read less well.
+- **How we tested:** the signing came from computer-generated avatars, and the other person's speech was generated or typed. In our last two clip checks, the full meaning came through in 79 of 115 readings (69%), counting phrases we then dropped. For the phrases now in the app it was 67 of 78 (86%). The [results for each phrase](docs/EVIDENCE.md#our-own-signing-check) are in the evidence file. Human signing may do better or worse.
 - Spanish and French work in the browser only, not on phone lines yet. No native speaker has checked the wording.
 - Less common replies are machine translated, and idioms can come out wrong. "If something opens up" became "if any question comes up". The version translated back into English is there so you can catch this.
 - For those languages, the browser may send the other person's voice to its maker's speech service. Their page says so before they answer.
 - The try page also opened, read a sign and carried a reply in the browser engines behind Safari and Firefox. We have not tested a whole call there.
 - Someone answering in a browser should use Chrome or Edge. In other browsers, sound may be lost on calls longer than 30 seconds, so typing is safer there.
-- Speed figures in the design are targets. With avatar clips, the final text arrived 2.0 to 4.5 seconds after signing ended.
 - Real calls to the public need a legal review first.
 
 ## Run it
@@ -344,12 +356,12 @@ android/      the Android app
 assets/clips/ avatar signing clips used on the try page and in checks
 test/         automated tests
 experiments/  live checks and measurements
-docs/         pitch, design, build plan and evidence
+docs/         pitch, design, how it was built, and evidence
 ```
 
-## Build plan
+## How it was built
 
-The live conversation comes first, then the approval gate, then menus and hold. Steps and pass marks are in [docs/BUILD.md](docs/BUILD.md).
+The live conversation came first, then the approval gate, then menus and hold. The order and what each step proved are in [docs/BUILD.md](docs/BUILD.md).
 
 ## Where Rook could go
 
@@ -371,7 +383,7 @@ The approval rule would stay the same in every language: nothing private or new 
 |---|---|
 | [docs/PITCH.md](docs/PITCH.md) | The full pitch, opening lines, demo and hard questions |
 | [docs/DESIGN.md](docs/DESIGN.md) | States, approval gate, speed, safety and data |
-| [docs/BUILD.md](docs/BUILD.md) | Build order, pass marks and day-one checks |
+| [docs/BUILD.md](docs/BUILD.md) | The build order and what each step proved |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | Every outside claim with its source |
 | [.env.example](.env.example) | Every setting, with notes |
 

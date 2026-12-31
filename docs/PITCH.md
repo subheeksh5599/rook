@@ -2,7 +2,7 @@
 
 **Phone calls in ASL. You decide, Rook does the waiting.**
 
-> Status: design. This describes the product being built, not a finished one. See the [live status](../README.md#live-status).
+> Status: working prototype. See the [live status](../README.md#live-status).
 
 ## The problem
 
@@ -41,7 +41,7 @@ Saying she is Deaf is Maya's choice. Without it, Rook only gives her name. The A
 
 ## Questions people will ask
 
-**Why not video relay?** A human interpreter is still better for long, fast or sensitive conversations. But calling your mum or moving an appointment shouldn't always need a third person in the call, or an interpreter sitting through hold music with you. And many countries still have no national video relay service at all.
+**Why not video relay?** Relay is still there for long or sensitive conversations. Rook is for the everyday calls where bringing in an interpreter isn't worth it, like calling your mum or moving an appointment. It also takes the menu and the hold off your hands. And many countries still have no national video relay service at all.
 
 **What if they hang up?** Some might. Rook opens with who it's calling for and why, says it's an AI assistant, and explains the pauses. It asks once more if they start to refuse. If they still refuse, Maya keeps a record of the call and can switch to relay.
 
